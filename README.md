@@ -71,6 +71,7 @@ Open `http://your-ip:8183`; the setup wizard sets a login (optional), connects S
 - **Smart metadata fixes** - cleans up encoder tags and codec dumps from track names. Uses mkvpropedit for metadata-only changes (instant, no remux needed)
 - **Safe by default** - validates the output file before replacing the original. If anything fails, the original is untouched.
 - **Library overview** - full breakdown of codecs, resolutions, and languages across your library
+- **Library categories** - filter the Library page by the folder right under each profile directory (`/movies/anime/...`, `/tv/live-action/...`), with file counts; only folders that exist are listed. Link to it with `/library?category=anime`
 
 
 Supports Matroska (`.mkv`, `.webm`) and MP4-family (`.mp4`, `.m4v`).

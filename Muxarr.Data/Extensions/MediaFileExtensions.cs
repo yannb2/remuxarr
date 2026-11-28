@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Linq.Expressions;
 using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using Muxarr.Core.DoviTool;
@@ -35,6 +36,36 @@ public static class MediaFileExtensions
             "warnings" => query.Where(x => x.HasScanWarning),
             _ => query
         };
+    }
+
+    // Library category filter: files under any root's category folder (see LibraryCategory).
+    public static IQueryable<MediaFile> WhereCategory(this IQueryable<MediaFile> query, string? category,
+        IReadOnlyList<string> roots)
+    {
+        if (string.IsNullOrEmpty(category))
+        {
+            return query;
+        }
+
+        var prefixes = LibraryCategory.Prefixes(category, roots);
+        if (prefixes.Count == 0)
+        {
+            return query.Where(_ => false);
+        }
+
+        // f => f.Path.StartsWith(p1) || f.Path.StartsWith(p2) ..., one SQL WHERE.
+        var file = Expression.Parameter(typeof(MediaFile), "f");
+        var path = Expression.Property(file, nameof(MediaFile.Path));
+        var startsWith = typeof(string).GetMethod(nameof(string.StartsWith), [typeof(string)])!;
+        Expression? body = null;
+        foreach (var prefix in prefixes)
+        {
+            var test = Expression.Call(path, startsWith,
+                Expression.Constant(prefix));
+            body = body == null ? test : Expression.OrElse(body, test);
+        }
+
+        return query.Where(Expression.Lambda<Func<MediaFile, bool>>(body!, file));
     }
 
     public static bool NeedsFileProbe(this MediaFile file, FileInfo fileInfo)
