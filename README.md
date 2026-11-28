@@ -177,6 +177,17 @@ A track that gives no SRT (Tesseract missing, no text) is logged and the file is
 setting were off. Custom conversions never add one. Reading a film takes a few minutes; files already
 in the library get it the next time they are queued.
 
+### Order within a language
+
+With the subtitle **Track order** set to *Alphabetical* or *Match language priority*, the profile's
+Subtitles section has **Order within a language**, as Ripparr has (off by default: the file's own order).
+Within each language the subtitle tracks then come by kind in the profile's order (Forced, Full, SDH,
+Commentary by default, moved with the arrows), then text or pictures first (**Text (SRT) before pictures
+(PGS)**, off by default), then as in the file. A track is Commentary if flagged so, else Forced, else SDH,
+else Full, so the SRT made without the SDH text is a Full track and goes before the SDH picture track it
+was read from. After turning it on, the next scan marks library files whose subtitles are out of that
+order as needing work (*Needs Metadata Fix*), and converting them reorders the tracks (a remux).
+
 ### Copy subtitles
 
 **Copy subtitles** in the menu adds subtitle tracks from other files to a movie or to the episodes of

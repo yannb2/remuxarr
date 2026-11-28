@@ -51,6 +51,25 @@ public enum TrackSortKey
     BestQualityFirst
 }
 
+/// <summary>
+/// A subtitle track's kind for <see cref="TrackSettings.OrderWithinLanguage"/>, as in Ripparr:
+/// commentary wins over forced, forced over SDH; anything else is a full track.
+/// </summary>
+public enum SubtitleKind
+{
+    [Display(Name = "Forced")]
+    Forced,
+
+    [Display(Name = "Full")]
+    Full,
+
+    [Display(Name = "SDH")]
+    Sdh,
+
+    [Display(Name = "Commentary")]
+    Commentary
+}
+
 /// <summary>The language a profile writes on video tracks.</summary>
 public enum VideoLanguageMode
 {
@@ -256,6 +275,28 @@ public class TrackSettings
     [System.Text.Json.Serialization.JsonIgnore]
     public IReadOnlyList<TrackSortKey> EffectiveSortKeys =>
         SortKeys.Count > 0 ? SortKeys.Distinct().ToList() : DefaultSortKeys;
+    /// <summary>
+    /// Subtitles only, with <see cref="TrackReorderStrategy.Alphabetical"/> or
+    /// <see cref="TrackReorderStrategy.MatchLanguagePriority"/>: within a language, sort by kind in
+    /// <see cref="SubtitleKindOrder"/>, then text or pictures first, then the file's order (Ripparr's
+    /// "Order within a language"). Off keeps the file's order within a language.
+    /// </summary>
+    public bool OrderWithinLanguage { get; set; }
+
+    /// <summary>Kinds in the order <see cref="OrderWithinLanguage"/> places them. Empty or partial: see <see cref="EffectiveKindOrder"/>.</summary>
+    public List<SubtitleKind> SubtitleKindOrder { get; set; } = [];
+
+    /// <summary>With <see cref="OrderWithinLanguage"/>: a text track (SRT, ASS...) goes before a picture track (PGS, VobSub) of the same kind.</summary>
+    public bool TextBeforePictures { get; set; }
+
+    public static readonly IReadOnlyList<SubtitleKind> DefaultKindOrder =
+        [SubtitleKind.Forced, SubtitleKind.Full, SubtitleKind.Sdh, SubtitleKind.Commentary];
+
+    /// <summary>The profile's kinds, any missing one added in its default place at the end.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public List<SubtitleKind> EffectiveKindOrder =>
+        SubtitleKindOrder.Distinct().Concat(DefaultKindOrder.Except(SubtitleKindOrder)).ToList();
+
     public bool ExcludeCodecs { get; set; }
     public List<SubtitleCodec> ExcludedCodecs { get; set; } = [];
     public List<AudioCodec> ExcludedAudioCodecs { get; set; } = [];
