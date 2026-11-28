@@ -21,7 +21,7 @@ env:
     IMAGE_NAME: ${{ github.repository_owner }}/remuxarr
     # Tool pins, the same as the ARG lines in Muxarr.Web/Dockerfile (the weekly "Tool updates"
     # workflow bumps both; a test checks they match).
-    FFMPEG_VERSION: '9.0'
+    FFMPEG_VERSION: '9.1'
     MKVTOOLNIX_VERSION: '103.0'
     DOVI_TOOL_VERSION: '2.3.4'
     ALASS_VERSION: '2.0.0'
@@ -75,7 +75,7 @@ jobs:
                       aarch64) btbn_arch=linuxarm64 ;;
                       *) echo "Unsupported arch: $(uname -m)" >&2; exit 1 ;;
                     esac
-                    url="https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-n${FFMPEG_VERSION}-latest-${btbn_arch}-gpl-${FFMPEG_VERSION}.tar.xz"
+                    url="https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/latest/ffmpeg-n${FFMPEG_VERSION}-latest-${btbn_arch}-gpl-${FFMPEG_VERSION}.tar.xz"
                     curl -fsSL "$url" -o /tmp/ffmpeg.tar.xz
                     sudo tar -xJf /tmp/ffmpeg.tar.xz -C /usr/local/bin --strip-components=2 --wildcards '*/bin/ffmpeg' '*/bin/ffprobe'
                     ffmpeg -version | head -1

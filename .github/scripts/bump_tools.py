@@ -42,7 +42,7 @@ class Tool:
 
 
 TOOLS = [
-    Tool("FFMPEG_VERSION", "FFmpeg", "BtbN/FFmpeg-Builds", r"ffmpeg-n(\d+\.\d+)-latest-linux64-gpl-\d",
+    Tool("FFMPEG_VERSION", "FFmpeg", "FFmpeg-Builds/FFmpeg-Builds", r"ffmpeg-n(\d+\.\d+)-latest-linux64-gpl-\d",
          github="assets", tag="latest", notes="https://ffmpeg.org/download.html#releases"),
     Tool("MKVTOOLNIX_VERSION", "MKVToolNix", "https://mkvtoolnix.download/latest-release.xml",
          r"<version>\s*(\d+\.\d+(?:\.\d+)?)\s*</version>", notes="https://mkvtoolnix.download/doc/NEWS.md"),
