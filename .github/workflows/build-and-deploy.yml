@@ -21,7 +21,7 @@ env:
     IMAGE_NAME: ${{ github.repository_owner }}/remuxarr
     # Tool pins, the same as the ARG lines in Muxarr.Web/Dockerfile (the weekly "Tool updates"
     # workflow bumps both; a test checks they match).
-    FFMPEG_VERSION: '9.0'
+    FFMPEG_VERSION: '9.1'
     MKVTOOLNIX_VERSION: '103.0'
     DOVI_TOOL_VERSION: '2.3.4'
     ALASS_VERSION: '2.0.0'
