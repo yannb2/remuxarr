@@ -1,6 +1,6 @@
 # Pins. The build workflow passes the same values (its env block); the weekly "Tool updates"
 # workflow bumps both together. The Tools page shows them next to the newest versions.
-ARG FFMPEG_VERSION=9.0
+ARG FFMPEG_VERSION=9.1
 ARG MKVTOOLNIX_VERSION=103.0
 ARG DOVI_TOOL_VERSION=2.3.4
 ARG ALASS_VERSION=2.0.0
