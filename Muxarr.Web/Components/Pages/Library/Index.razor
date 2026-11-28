@@ -2,6 +2,7 @@
 @using System.Reflection
 @using Microsoft.AspNetCore.WebUtilities
 @using Muxarr.Core.Config
+@using Muxarr.Core.Utilities
 @inherits SelectablePaginatedListComponent<MediaFile>
 @attribute [StreamRendering]
 
@@ -94,6 +95,17 @@
         </div>
         <div class="col-12 col-md-auto d-flex flex-wrap gap-2 align-items-center">
             <ResetFilters Parent="this"></ResetFilters>
+            @if (_categories.Count > 0)
+            {
+                <select class="form-select form-select-sm" style="width: auto;" @bind="CategoryFilter"
+                        title="Folder right under /movies or /tv">
+                    <option value="">All Categories</option>
+                    @foreach (var c in _categories)
+                    {
+                        <option value="@c.Name">@LibraryCategory.Display(c.Name) (@c.Count)</option>
+                    }
+                </select>
+            }
             @if (_profileSummaries.Count > 1)
             {
                 <select class="form-select form-select-sm" style="width: auto;" @bind="ProfileFilter">
@@ -384,6 +396,19 @@
         }
     }
 
+    // Category = folder under a library root (/movies/anime/...), see LibraryCategory.
+    [Filter] private string _categoryFilter = "";
+
+    private string CategoryFilter
+    {
+        get => _categoryFilter;
+        set
+        {
+            _categoryFilter = value;
+            _ = UpdateList();
+        }
+    }
+
     [Filter] private string _profileFilter = "";
 
     private string ProfileFilter
@@ -402,6 +427,10 @@
 
     private LibraryStatsConfig? _filterOptions;
     private List<ProfileSummary> _profileSummaries = [];
+    private List<CategorySummary> _categories = [];
+    private List<string> _libraryRoots = [];
+
+    private record CategorySummary(string Name, int Count);
 
     private class ProfileSummary
     {
@@ -430,6 +459,7 @@
         ("container", nameof(_containerFilter)),
         ("bitDepth", nameof(_bitDepthFilter)),
         ("profile", nameof(_profileFilter)),
+        ("category", nameof(_categoryFilter)),
         ("tracks", nameof(_trackStructureFilter))
     ];
 
@@ -446,6 +476,12 @@
             SelectedIds.UnionWith(restored);
         }
 
+        // The category filter needs the roots before the first list load.
+        await using (var rootsContext = await ContextFactory.CreateDbContextAsync())
+        {
+            await LoadCategories(rootsContext);
+        }
+
         await LoadFilters();
 
         if (ApplyQueryParams())
@@ -456,6 +492,22 @@
         await using var context = await ContextFactory.CreateDbContextAsync();
         _filterOptions = context.Configs.Get<LibraryStatsConfig>();
         await LoadProfileSummaries(context);
+    }
+
+    // Categories with their file counts, worked out from the paths so only folders
+    // that exist show up (other appears only when the library has it).
+    private async Task LoadCategories(AppDbContext context)
+    {
+        var directories = await context.Profiles.Select(p => p.Directories).ToListAsync();
+        _libraryRoots = LibraryCategory.TopRoots(directories.SelectMany(d => d));
+
+        var paths = await context.MediaFiles.Select(f => f.Path).ToListAsync();
+        var counts = paths
+            .Select(p => LibraryCategory.Of(p, _libraryRoots))
+            .Where(c => c != null)
+            .GroupBy(c => c!, StringComparer.Ordinal)
+            .Select(g => new CategorySummary(g.Key, g.Count()));
+        _categories = LibraryCategory.Order(counts, c => c.Name).ToList();
     }
 
     private async Task LoadProfileSummaries(AppDbContext context)
@@ -519,6 +571,7 @@
         }
 
         query = query.ApplyFileFilter(FileFilter);
+        query = query.WhereCategory(_categoryFilter, _libraryRoots);
 
         // Scalar column filters. Values come from dropdowns populated by
         // LibraryStatsService from the same rows, so exact match is safe.
@@ -776,6 +829,7 @@
                 ToastService.ShowInfo("Finished scanning!");
                 await using var context = await ContextFactory.CreateDbContextAsync();
                 await LoadProfileSummaries(context);
+                await LoadCategories(context);
             }
 
             await UpdateList();
