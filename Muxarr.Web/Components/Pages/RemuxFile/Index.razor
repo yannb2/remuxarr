@@ -162,9 +162,16 @@
                 </div>
 
                 <div class="d-flex gap-2 flex-wrap">
-                    <button class="btn btn-primary" @onclick="QueueWithProfile" disabled="@(!CanQueue)">
+                    <button class="btn btn-primary" @onclick="QueueWithProfile" disabled="@(!CanQueue || (Edited && !_editor!.HasAudio))"
+                            title="@(Edited ? "Writes the tracks as the table below shows them" : "Runs the profile as it is (nothing changed in the table below)")">
                         <i class="bi bi-plus-lg me-2"></i>Remux with @_profile?.Name
                     </button>
+                    @if (Edited)
+                    {
+                        <span class="small text-muted align-self-center">
+                            <i class="bi bi-pencil-square me-1"></i>With your changes to the tracks below.
+                        </span>
+                    }
                 </div>
             }
         </div>
@@ -185,6 +192,7 @@
                 edit languages, names and flags. <strong>Now:</strong> under a track is how the file has it.
                 <strong>Check</strong> on an audio or subtitle row listens to it, previews it or checks it for SDH and
                 commentary, from a few short slices of the file, or from the whole track; empty tracks are shown.
+                Once you change something here, Remux above writes the table as shown.
                 Changing the profile or the original language fills the table again.
             </p>
             @if (_editor == null || _file.Snapshot.Tracks.Count == 0)
@@ -194,17 +202,13 @@
             else
             {
                 <div class="table-responsive">
-                    <CustomConversionPanel @key="_editor" Editor="_editor" File="_file" Checks="_checks" ShowCurrent="true" ShowProfileBar="false" Open="true">
+                    <CustomConversionPanel @key="_editor" Editor="_editor" File="_file" Checks="_checks" ShowCurrent="true" ShowProfileBar="false" Open="true"
+                                        OnEditedChanged="_ => StateHasChanged()">
                         <LeftActions>
                             <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="RefreshPreview">
                                 <i class="bi bi-arrow-counterclockwise me-1"></i>Back to the profile
                             </button>
                         </LeftActions>
-                        <Actions>
-                            <button class="btn btn-primary" @onclick="QueueEditor" disabled="@(!CanQueue || !_editor.HasAudio)">
-                                <i class="bi bi-check-lg me-2"></i>Remux with these changes
-                            </button>
-                        </Actions>
                     </CustomConversionPanel>
                 </div>
             }
@@ -547,11 +551,16 @@
         _outputExists = File.Exists(_output);
     }
 
-    private Task QueueWithProfile() => Queue(null);
+    // Remux takes the table as shown once anything in it was changed.
+    private bool Edited => _editor is { IsEdited: true };
 
-    private async Task QueueEditor()
+    private async Task QueueWithProfile()
     {
-        if (_editor is { HasAudio: true })
+        if (!Edited)
+        {
+            await Queue(null);
+        }
+        else if (_editor!.HasAudio)
         {
             await Queue(_editor.Build());
         }

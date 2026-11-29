@@ -543,8 +543,31 @@
     /// </summary>
     [Parameter] public TrackCheckSession? Checks { get; set; }
 
+    /// <summary>
+    /// Called when the table turns edited or back to unedited (Editor.IsEdited), so the page's own queue button,
+    /// outside this component, can follow: it queues what the table shows once something changed.
+    /// </summary>
+    [Parameter] public EventCallback<bool> OnEditedChanged { get; set; }
+
     private int _selectedProfileId;
     private TrackCheckSession? _listening;
+    private bool _wasEdited;
+
+    // Rows change the editor in place (a name typed, a flag clicked), which re-renders only this component.
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!OnEditedChanged.HasDelegate)
+        {
+            return;
+        }
+
+        var edited = Editor.IsEdited;
+        if (edited != _wasEdited)
+        {
+            _wasEdited = edited;
+            await OnEditedChanged.InvokeAsync(edited);
+        }
+    }
 
     private int Columns => Checks != null ? 7 : 6;
 

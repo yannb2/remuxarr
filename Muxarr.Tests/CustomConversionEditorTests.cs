@@ -288,6 +288,66 @@ public class CustomConversionEditorTests
         Assert.AreEqual("", editor.Build().Title);
     }
 
+    // --- Edited or not: Add to Queue takes the table only once something in it changed ---
+
+    private static (CustomConversionEditor Editor, Profile Profile) FilledFromProfile()
+    {
+        var profile = MakeProfile(audio: Standardizing("English"), subtitle: Standardizing("English", "French"));
+        var file = MakeFile("English", Video(0), Audio(1, "English", trackName: "Some release tag"),
+            Audio(2, "French"), Sub(3, "English"), Sub(4, "French"));
+        file.Profile = profile;
+        var editor = new CustomConversionEditor(file);
+        editor.ApplyProfile(profile);
+        return (editor, profile);
+    }
+
+    [TestMethod]
+    public void IsEdited_NotAfterFillingFromTheFileOrTheProfile()
+    {
+        var file = MakeFile("English", Video(0), Audio(1, "English"), Sub(2, "English"));
+        Assert.IsFalse(new CustomConversionEditor(file).IsEdited, "straight from the file");
+
+        var (editor, profile) = FilledFromProfile();
+        Assert.IsFalse(editor.IsEdited, "filled from the profile");
+
+        editor.ApplyProfile(profile);
+        Assert.IsFalse(editor.IsEdited, "filled again");
+    }
+
+    [TestMethod]
+    public void IsEdited_ByANameAFlagATickAMoveOrTheTitle()
+    {
+        var changes = new Dictionary<string, Action<CustomConversionEditor>>
+        {
+            // The name box sets the name straight on the row, as typed.
+            ["name"] = e => e.Tracks.First(t => t.Index == 3).Name = "English - Full",
+            ["SDH flag"] = e => e.Edit(e.Tracks.First(t => t.Index == 3), t => t.IsHearingImpaired = true),
+            ["forced preset"] = e => e.ApplyPresets(new Dictionary<int, TrackFlagPreset> { [4] = new(Forced: true) }),
+            ["untick"] = e => e.ToggleTrack(e.Tracks.First(t => t.Index == 4)),
+            ["move"] = e => e.Move(e.Tracks.First(t => t.Index == 4), -1),
+            ["file title"] = e => e.FileTitle = "Heat (1995)",
+        };
+
+        foreach (var (what, change) in changes)
+        {
+            var (editor, _) = FilledFromProfile();
+            change(editor);
+            Assert.IsTrue(editor.IsEdited, what);
+        }
+    }
+
+    [TestMethod]
+    public void IsEdited_NoMoreOnceTheChangeIsUndone()
+    {
+        var (editor, _) = FilledFromProfile();
+        var track = editor.Tracks.First(t => t.Index == 3);
+
+        editor.Edit(track, t => t.IsHearingImpaired = true);
+        editor.Edit(track, t => t.IsHearingImpaired = false);
+
+        Assert.IsFalse(editor.IsEdited);
+    }
+
     private static TrackSettings Standardizing(params string[] languages)
     {
         return new TrackSettings

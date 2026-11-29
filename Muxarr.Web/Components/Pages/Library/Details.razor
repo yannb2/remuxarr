@@ -59,13 +59,19 @@
             }
         }
         <div class="d-flex gap-2 flex-wrap">
-            <button class="btn btn-primary" @onclick="AddToQueue" disabled="@IsAddToQueueDisabled"
-                    title="@(IsAddToQueueDisabled ? "A conversion is already queued or running for this file" : null)">
+            <button class="btn btn-primary" @onclick="AddToQueue" disabled="@(IsAddToQueueDisabled || (Edited && !_editor!.HasAudio))"
+                    title="@AddToQueueTip">
                 <i class="bi bi-plus-lg me-2"></i>Add to Queue
             </button>
             <button class="btn btn-outline-secondary" @onclick="AnalyzeFile">
                 <i class="bi bi-search me-2"></i>Analyze File
             </button>
+            @if (Edited)
+            {
+                <span class="small text-muted align-self-center">
+                    <i class="bi bi-pencil-square me-1"></i>With your changes to the tracks below.
+                </span>
+            }
         </div>
     </div>
 
@@ -84,9 +90,9 @@
         <p class="text-muted small mb-3">
             What the profile would write, ready to change: tick or untick tracks, move them with the arrows, and edit
             languages, names and flags; keep, remove or rename the chapters; fill in, change or remove global tags.
-            <strong>Now:</strong> under a field is how the file has it today. <strong>Queue these changes</strong>
-            converts exactly what is shown; <strong>Add to Queue</strong> above runs the profile as it is. Changing the
-            profile above fills everything again. <strong>Check</strong> on an audio or subtitle row reads a few short
+            <strong>Now:</strong> under a field is how the file has it today. <strong>Add to Queue</strong> above
+            converts exactly what is shown once you change something here, and runs the profile as it is while
+            nothing is changed. Changing the profile above, or Back to the profile, fills everything again. <strong>Check</strong> on an audio or subtitle row reads a few short
             slices of the file: listen to an audio track, preview a subtitle track or check whether it is SDH or a
             commentary, or empty; the whole-track button reads every caption. What it finds shows under the track,
             with a button to set its flags. Under the table, check every ticked subtitle track at once.
@@ -98,19 +104,13 @@
         else
         {
             <div class="table-responsive">
-                <CustomConversionPanel @key="_editor" Editor="_editor" File="File" Checks="_checks" ShowCurrent="true" ShowProfileBar="false" Open="true">
+                <CustomConversionPanel @key="_editor" Editor="_editor" File="File" Checks="_checks" ShowCurrent="true" ShowProfileBar="false" Open="true"
+                                        OnEditedChanged="_ => StateHasChanged()">
                     <LeftActions>
                         <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="FillEditor">
                             <i class="bi bi-arrow-counterclockwise me-1"></i>Back to the profile
                         </button>
                     </LeftActions>
-                    <Actions>
-                        <button class="btn btn-primary" @onclick="QueueEditor"
-                                disabled="@(IsAddToQueueDisabled || !_editor.HasAudio)"
-                                title="@(IsAddToQueueDisabled ? "A conversion is already queued or running for this file" : null)">
-                            <i class="bi bi-check-lg me-2"></i>Queue these changes
-                        </button>
-                    </Actions>
                 </CustomConversionPanel>
             </div>
         }
@@ -237,6 +237,15 @@
 
     // The backup's chapter titles only earn a column when one of them differs from now.
 
+    // Add to Queue takes the table as shown once anything in it was changed.
+    private bool Edited => _editor is { IsEdited: true };
+
+    private string? AddToQueueTip =>
+        IsAddToQueueDisabled ? "A conversion is already queued or running for this file"
+        : Edited && !_editor!.HasAudio ? "Keep at least one audio track"
+        : Edited ? "Converts the tracks, chapters and tags as the table below shows them"
+        : "Runs the profile as it is (nothing changed in the table below)";
+
     private bool IsAddToQueueDisabled =>
         _isSubmitting || File?.Conversions.Any(c =>
             c.State == ConversionState.New || c.State == ConversionState.Processing) == true;
@@ -319,6 +328,12 @@
 
     private async Task AddToQueue()
     {
+        if (Edited)
+        {
+            await QueueEditor();
+            return;
+        }
+
         if (_isSubmitting)
         {
             return;

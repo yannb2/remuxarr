@@ -127,9 +127,12 @@ Below the tracks, always open:
   RIPPED_WITH) are always listed, empty when the file doesn't have them; an empty one is not written.
   The file's other tags follow, and **Add tag** adds any other. MKV only.
 
-The file title is at the top. **Queue these changes** converts exactly what is shown. **Add to Queue** at the top still runs the profile as it is, worked out again when the file's
-turn comes. Picking another profile at the top, or **Back to the profile**, fills everything again (the profile's
-"Remove chapters" and "Clear the file title" included).
+The file title is at the top. There is one queue button, **Add to Queue** at the top of the page. Once
+anything in the table is changed (a track ticked or unticked, moved, renamed, a language or a flag, the
+title, chapters or tags), it converts exactly what is shown, and "With your changes to the tracks below"
+shows next to it. While nothing is changed, it runs the profile as it is, worked out again when the file's
+turn comes. Picking another profile at the top, or **Back to the profile**, fills everything again (the
+profile's "Remove chapters" and "Clear the file title" included).
 The Remux a file page uses the same table.
 
 ### Track checks
@@ -278,8 +281,9 @@ a file on a USB disk in `/mnt/pc`. The source is only read; the result is writte
    disks that are plugged in show) and click a video file. Its tracks are read and shown.
 2. Pick a profile, and the original language: Radarr and Sonarr give it for library files, here it is
    guessed from the default audio track and can be changed. The tracks table previews the profile.
-3. **Remux with** the profile as it is, or change the **Tracks** table (filled from the profile, as on a
-   library file's page: keep, rename, reorder and flag tracks, chapters and tags) and **Remux with these changes**.
+3. **Remux with** the profile. Change the **Tracks** table first (filled from the profile, as on a
+   library file's page: keep, rename, reorder and flag tracks, chapters and tags) and the same button
+   writes the table as shown.
 
 The conversion goes through the normal queue and its checks (no lost tracks, HDR or length). It always
 remuxes, even when the profile would change nothing, so there is always a clean copy. A file of the

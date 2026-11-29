@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Muxarr.Core.Extensions;
 using Muxarr.Core.Language;
 using Muxarr.Core.Models;
@@ -54,7 +55,23 @@ public class CustomConversionEditor
             .OrderByDescending(l => present.Contains(l.Name))
             .ThenBy(l => l.Name)
             .ToList();
+
+        MarkUnedited();
     }
+
+    // What Build gave when the table was last filled, from the file or from a profile.
+    private string? _unedited;
+
+    /// <summary>Takes what the table shows now as the starting point that IsEdited compares with.</summary>
+    public void MarkUnedited() => _unedited = Fingerprint();
+
+    /// <summary>
+    ///     The table differs from how it was filled: a track ticked or unticked, moved, renamed, a language or a
+    ///     flag changed, or the title, chapters or tags edited. Add to Queue then queues what the table shows.
+    /// </summary>
+    public bool IsEdited => _unedited != null && Fingerprint() != _unedited;
+
+    private string Fingerprint() => JsonSerializer.Serialize(Build());
 
     public IReadOnlyList<TrackSnapshot> Tracks => _tracks;
 
@@ -471,6 +488,7 @@ public class CustomConversionEditor
         }
 
         TakeProfileOrder(target);
+        MarkUnedited();
     }
 
     // The profile's track order (language priority, custom rules...) for the tracks it
