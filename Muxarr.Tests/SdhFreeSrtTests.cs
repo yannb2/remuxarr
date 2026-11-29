@@ -177,4 +177,56 @@ public class SdhFreeSrtTests
             Directory.Delete(folder, recursive: true);
         }
     }
+
+    // Yann 2026-11-28: SDH ticked in the Tracks table ("Queue these changes") only renamed the
+    // track; the SRT came on a second conversion. The edited flag now counts.
+    [TestMethod]
+    public void Find_UsesTheFlagSetInTheConversion()
+    {
+        var file = Mkv(Video(0, "French"), Audio(1, "French"), Sub(2, "French", nameof(SubtitleCodec.Pgs)));
+        var profile = Profile();
+        var plan = file.BuildTargetFromProfile(profile);
+        Assert.AreEqual(0, SdhFreeSrt.Find(file, plan, profile).Count, "not flagged: a plain track");
+
+        plan.Tracks.Single(t => t.Index == 2).IsHearingImpaired = true;
+
+        var found = SdhFreeSrt.Find(file, plan, profile).Single();
+        Assert.AreEqual(2, found.SourceIndex);
+        Assert.AreEqual("fre", found.LanguageCode);
+    }
+
+    [TestMethod]
+    public void TracksToCheck_UnflaggedPgsOfALanguageWithoutAPlainTextTrack()
+    {
+        var profile = Profile();
+
+        var unflagged = Mkv(Video(0), Audio(1), Sub(2, "French", nameof(SubtitleCodec.Pgs)),
+            Sub(3, "English", nameof(SubtitleCodec.Pgs), hi: true));
+        CollectionAssert.AreEqual(new[] { 2 },
+            SdhFreeSrt.TracksToCheck(unflagged, unflagged.BuildTargetFromProfile(profile), profile).Select(t => t.Index).ToList(),
+            "French is unknown; English is already SDH");
+
+        var withText = Mkv(Video(0), Audio(1), Sub(2, "French", nameof(SubtitleCodec.Pgs)), Sub(3, "French", nameof(SubtitleCodec.Srt)));
+        Assert.AreEqual(0, SdhFreeSrt.TracksToCheck(withText, withText.BuildTargetFromProfile(profile), profile).Count,
+            "a plain text track in French: nothing to check");
+
+        var forced = Mkv(Video(0), Audio(1), Sub(2, "French", nameof(SubtitleCodec.Pgs), forced: true));
+        Assert.AreEqual(0, SdhFreeSrt.TracksToCheck(forced, forced.BuildTargetFromProfile(profile), profile).Count);
+
+        Assert.AreEqual(0, SdhFreeSrt.TracksToCheck(unflagged, unflagged.BuildTargetFromProfile(Profile(false)), Profile(false)).Count);
+    }
+
+    [TestMethod]
+    public void WithSdhFlags_PlansTheTrackAsSdh_AndLeavesTheFileAlone()
+    {
+        var file = Mkv(Video(0), Audio(1), Sub(2, "French", nameof(SubtitleCodec.Pgs)));
+        var profile = Profile();
+
+        var flagged = SdhFreeSrt.WithSdhFlags(file, new HashSet<int> { 2 });
+        var plan = flagged.BuildTargetFromProfile(profile);
+
+        Assert.IsFalse(file.Snapshot.Tracks.Single(t => t.Index == 2).IsHearingImpaired, "the scanned file is unchanged");
+        Assert.AreEqual(true, plan.Tracks.Single(t => t.Index == 2).IsHearingImpaired);
+        Assert.AreEqual(2, SdhFreeSrt.Find(file, plan, profile).Single().SourceIndex);
+    }
 }
