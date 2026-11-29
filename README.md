@@ -81,6 +81,18 @@ Supports Matroska (`.mkv`, `.webm`) and MP4-family (`.mp4`, `.m4v`).
 `{range}` in the video track name writes "SDR" only for 4K video (2160p and up). Below 4K every file is
 SDR, so nothing is written, the same rule as tag_release, Radarr's SDR custom format and Ripparr.
 
+### Disc country in the file name
+
+Remuxarr never renames a file itself: after each conversion it asks Sonarr or Radarr to rescan the
+file and rename it, so the name follows their naming format. The `[GBR]` in a name comes from the
+rename-only country custom formats (homelab `create_rename_cfs.py`), and those read the release name
+the arr stored at import and the current file name, never the MKV's tags. So when the file has a
+`DISC_COUNTRY` tag (GBR, DEU, USA..., UK and GER are read as GBR and DEU) and the arr doesn't show that
+country's format yet, Remuxarr first writes the country into the arr's release name for the file,
+as a scene name ending in `-NAMEFIX` like `fix_file_info.py` does, then asks for the rename. The
+conversion log says what it wrote, or why the name gets no country (the arr refused the name, has no
+such custom format, or still reads another country from the current file name).
+
 ### Track descriptions
 
 `{description}` in a track name template is the text that isn't from the template: the current name
