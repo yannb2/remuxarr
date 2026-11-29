@@ -54,7 +54,7 @@ public static partial class ToolCatalog
             Command = "ffmpeg", VersionArguments = ["-version"],
             VersionPattern = FfmpegVersion(),
             Upstream = UpstreamKind.GitHubAssets,
-            UpstreamSource = "BtbN/FFmpeg-Builds", UpstreamTag = "latest",
+            UpstreamSource = "FFmpeg-Builds/FFmpeg-Builds", UpstreamTag = "latest",
             UpstreamPattern = BtbNBranch(),
             ReleaseNotes = "https://ffmpeg.org/download.html#releases"
         },
@@ -64,7 +64,7 @@ public static partial class ToolCatalog
             Command = "ffprobe", VersionArguments = ["-version"],
             VersionPattern = FfmpegVersion(),
             Upstream = UpstreamKind.GitHubAssets,
-            UpstreamSource = "BtbN/FFmpeg-Builds", UpstreamTag = "latest",
+            UpstreamSource = "FFmpeg-Builds/FFmpeg-Builds", UpstreamTag = "latest",
             UpstreamPattern = BtbNBranch(),
             ReleaseNotes = "https://ffmpeg.org/download.html#releases"
         },
