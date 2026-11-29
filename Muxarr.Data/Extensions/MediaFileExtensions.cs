@@ -694,6 +694,7 @@ public static class MediaFileExtensions
             {
                 allowedTracks = allowedTracks
                     .OrderBy(t => GetLanguagePriority(t.LanguageName, s, originalLanguage))
+                    .ThenBy(t => WithinLanguageRank(t, s))
                     .ThenBy(t => t.Index)
                     .ToList();
             }
@@ -701,6 +702,7 @@ public static class MediaFileExtensions
             {
                 allowedTracks = allowedTracks
                     .OrderBy(t => t.LanguageName, StringComparer.OrdinalIgnoreCase)
+                    .ThenBy(t => WithinLanguageRank(t, s))
                     .ThenBy(t => t.Index)
                     .ToList();
             }
@@ -711,6 +713,38 @@ public static class MediaFileExtensions
         }
 
         return allowedTracks;
+    }
+
+    /// <summary>A subtitle track's kind, Ripparr's way: commentary, then forced, then SDH, else full.</summary>
+    public static SubtitleKind GetSubtitleKind(this IMediaTrack track)
+    {
+        return track.IsCommentary ? SubtitleKind.Commentary
+            : track.IsForced ? SubtitleKind.Forced
+            : track.IsHearingImpaired ? SubtitleKind.Sdh
+            : SubtitleKind.Full;
+    }
+
+    private static readonly HashSet<SubtitleCodec> TextSubtitleCodecs =
+        [SubtitleCodec.Srt, SubtitleCodec.Ass, SubtitleCodec.WebVtt, SubtitleCodec.TimedText, SubtitleCodec.MovText];
+
+    public static bool IsTextSubtitle(this IMediaTrack track)
+    {
+        return TextSubtitleCodecs.Contains(SubtitleCodecExtensions.ParseSubtitleCodec(track.Codec));
+    }
+
+    // "Order within a language": kind first, then text or pictures. 0 for every
+    // track when the setting is off or the track is not a subtitle, so the
+    // file's order stays.
+    public static int WithinLanguageRank(IMediaTrack track, TrackSettings s)
+    {
+        if (!s.OrderWithinLanguage || track.Type != MediaTrackType.Subtitles)
+        {
+            return 0;
+        }
+
+        var kind = s.EffectiveKindOrder.IndexOf(track.GetSubtitleKind());
+        var pictureSide = track.IsTextSubtitle() == s.TextBeforePictures ? 0 : 1;
+        return kind * 2 + pictureSide;
     }
 
     // Formats a TV, browser or phone usually cannot decode and so transcodes.

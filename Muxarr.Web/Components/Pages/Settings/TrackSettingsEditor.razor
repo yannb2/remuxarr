@@ -191,12 +191,12 @@
             @switch (Settings.ReorderStrategy)
             {
                 case TrackReorderStrategy.Alphabetical:
-                    <text>Tracks are sorted A-Z by language. Within a language the file's own order is kept. Requires
+                    <text>Tracks are sorted A-Z by language. Within a language @WithinLanguageText. Requires
                         remux.</text>
                     break;
                 case TrackReorderStrategy.MatchLanguagePriority:
                     <text>
-                        Tracks are sorted to match your priority list. Within a language the file's own order is kept.
+                        Tracks are sorted to match your priority list. Within a language @WithinLanguageText.
                         Requires remux.</text>
                     break;
                 case TrackReorderStrategy.CustomRules:
@@ -266,6 +266,51 @@
                         </div>
                     }
                 </div>
+            }
+        </div>
+    }
+
+    @if (!IsAudio && Settings.ReorderStrategy is TrackReorderStrategy.Alphabetical or TrackReorderStrategy.MatchLanguagePriority)
+    {
+        @* --- Order within a language (subtitles, as in Ripparr) --- *@
+        <div class="mb-3 ms-4">
+            <div class="form-check form-switch">
+                <InputCheckbox id="orderWithinLanguage" class="form-check-input"
+                               @bind-Value="Settings.OrderWithinLanguage"/>
+                <label class="form-check-label" for="orderWithinLanguage">Order within a language</label>
+                <small class="form-text text-muted d-block">Within each language, the subtitle tracks come by kind in
+                    this order, then as in the file, like Ripparr. An SRT made without the SDH text is a
+                    <em>Full</em> track, so it goes before the <em>SDH</em> one. Off: the file's own order.</small>
+            </div>
+            @if (Settings.OrderWithinLanguage)
+            {
+                <ol class="list-group list-group-numbered my-2" style="max-width: 22rem">
+                    @{ var kinds = Settings.EffectiveKindOrder; }
+                    @for (var i = 0; i < kinds.Count; i++)
+                    {
+                        var index = i;
+                        <li class="list-group-item d-flex align-items-center py-1">
+                            <span class="ms-2">@kinds[index].DisplayName()</span>
+                            <span class="ms-auto btn-group btn-group-sm">
+                                <button type="button" class="btn btn-outline-secondary" disabled="@(index == 0)"
+                                        title="Move up" @onclick="() => MoveKind(index, -1)"><i class="bi bi-arrow-up"></i></button>
+                                <button type="button" class="btn btn-outline-secondary" disabled="@(index == kinds.Count - 1)"
+                                        title="Move down" @onclick="() => MoveKind(index, 1)"><i class="bi bi-arrow-down"></i></button>
+                            </span>
+                        </li>
+                    }
+                </ol>
+                <div class="form-check form-switch">
+                    <InputCheckbox id="textBeforePictures" class="form-check-input"
+                                   @bind-Value="Settings.TextBeforePictures"/>
+                    <label class="form-check-label" for="textBeforePictures">Text (SRT) before pictures (PGS)</label>
+                    <small class="form-text text-muted d-block">For two tracks of the same kind and language, such as
+                        a PGS and an SRT read from it: the SRT first. Off: the picture track first.</small>
+                </div>
+                <small class="form-text text-muted d-block mt-1">
+                    Example, @PreviewLanguage with forced, SDH-only full and commentary tracks in the file:
+                    <span class="text-body">@string.Join(" · ", KindOrderExample())</span>
+                </small>
             }
         </div>
     }
@@ -429,6 +474,37 @@
     private string TrackTypeLabel => TrackType == MediaTrackType.Audio ? "Audio" : "Subtitle";
     private bool IsAudio => TrackType == MediaTrackType.Audio;
     private bool HasLanguagePriority => Settings.AllowedLanguages.Count > 0;
+
+    private string WithinLanguageText => !IsAudio && Settings.OrderWithinLanguage
+        ? "the subtitles come by kind (below), then in the file's order"
+        : "the file's own order is kept";
+
+    private void MoveKind(int index, int by)
+    {
+        var kinds = Settings.EffectiveKindOrder;
+        (kinds[index], kinds[index + by]) = (kinds[index + by], kinds[index]);
+        Settings.SubtitleKindOrder = kinds;
+    }
+
+    // A typical disc after "Add an SRT without SDH": SDH PGS, forced PGS,
+    // commentary PGS, the SRT read from the SDH one, and a forced SRT.
+    private IEnumerable<string> KindOrderExample()
+    {
+        TrackSnapshot Track(int index, string codec, bool forced = false, bool sdh = false, bool commentary = false) => new()
+        {
+            Index = index, Type = MediaTrackType.Subtitles, LanguageName = PreviewLanguage, Codec = codec,
+            IsForced = forced, IsHearingImpaired = sdh, IsCommentary = commentary
+        };
+
+        var tracks = new List<TrackSnapshot>
+        {
+            Track(0, "PGS", sdh: true), Track(1, "PGS", forced: true), Track(2, "PGS", commentary: true),
+            Track(3, "SRT"), Track(4, "SRT", forced: true)
+        };
+        return tracks.OrderBy(t => MediaFileExtensions.WithinLanguageRank(t, Settings)).ThenBy(t => t.Index).Select(t =>
+            $"{t.GetSubtitleKind().DisplayName()} {t.Codec}" +
+            (t.Codec == "SRT" && t.GetSubtitleKind() == SubtitleKind.Full ? " (SDH removed)" : ""));
+    }
     private string DefaultTemplate => IsAudio ? "{language} {channels} {dub}" : "{language} {dub}";
 
     private string PreviewLanguage =>
