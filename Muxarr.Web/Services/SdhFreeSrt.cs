@@ -1,6 +1,7 @@
 using Arrkit.Processes;
 using Arrkit.Subtitles;
 using Muxarr.Core.Extensions;
+using Muxarr.Core.Language;
 using Muxarr.Core.Models;
 using Muxarr.Data.Entities;
 using Muxarr.Data.Extensions;
@@ -27,9 +28,10 @@ public static class SdhFreeSrt
 
         var full = FullTracks(file, target);
 
-        // Placed as the profile would place it on the file with the flags this plan gives
-        // (a flag just set in the Tracks table counts, not only the file's own).
-        var planned = WithSdhFlags(file, full.Where(x => x.Sdh).Select(x => x.Source.Index).ToHashSet());
+        // Placed as the profile would place it on the file with the names, languages and flags
+        // this plan gives (SDH, Forced or Commentary just set in the Tracks table counts, not
+        // only the file's own), so it lands where the table now puts the tracks around it.
+        var planned = WithPlanFlags(file, target);
 
         var candidates = new List<Candidate>();
         foreach (var language in full.GroupBy(x => Base(x.Language)))
@@ -142,6 +144,37 @@ public static class SdhFreeSrt
         {
             var copy = Copy(t);
             copy.IsHearingImpaired |= indexes.Contains(t.Index);
+            return copy;
+        }).ToList());
+    }
+
+    /// <summary>
+    /// A copy of the file, for planning, with the names, languages and flags the plan sets on its
+    /// tracks (what a custom conversion's Tracks table will write).
+    /// </summary>
+    public static MediaFile WithPlanFlags(MediaFile file, ConversionPlan target)
+    {
+        var planned = target.Tracks.GroupBy(t => t.Index).ToDictionary(g => g.Key, g => g.First());
+        return CopyWith(file, file.Snapshot.Tracks.Select(t =>
+        {
+            var copy = Copy(t);
+            if (!planned.TryGetValue(t.Index, out var plan) || plan.Type != t.Type)
+            {
+                return copy;
+            }
+
+            copy.Name = plan.Name ?? copy.Name;
+            copy.IsForced = plan.IsForced ?? copy.IsForced;
+            copy.IsHearingImpaired = plan.IsHearingImpaired ?? copy.IsHearingImpaired;
+            copy.IsCommentary = plan.IsCommentary ?? copy.IsCommentary;
+            copy.IsVisualImpaired = plan.IsVisualImpaired ?? copy.IsVisualImpaired;
+            copy.IsDefault = plan.IsDefault ?? copy.IsDefault;
+            if (plan.LanguageCode is { } code && IsoLanguage.Find(code) is var iso && iso != IsoLanguage.Unknown)
+            {
+                copy.LanguageCode = code;
+                copy.LanguageName = iso.Name;
+            }
+
             return copy;
         }).ToList());
     }

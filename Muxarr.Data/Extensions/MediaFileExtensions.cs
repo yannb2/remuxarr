@@ -682,6 +682,19 @@ public static class MediaFileExtensions
         }
 
         // --- Track reordering (independent of removal) ---
+        return allowedTracks.OrderTracks(s, originalLanguage);
+    }
+
+    /// <summary>
+    /// The profile's track order for tracks of one type: its reorder strategy (language priority,
+    /// alphabetical with "Order within a language", or the custom sort rules), ties in source order.
+    /// Reads the flags and languages the tracks carry, so tracks edited by hand sort by their edits.
+    /// </summary>
+    public static List<T> OrderTracks<T>(this List<T> allowedTracks, TrackSettings s, string? originalLanguage)
+        where T : IMediaTrack
+    {
+        // Source order is the starting point (and the whole answer for "Don't reorder").
+        allowedTracks = allowedTracks.OrderBy(t => t.Index).ToList();
         if (s.ReorderStrategy != TrackReorderStrategy.DontReorder && allowedTracks.Count > 1)
         {
             // Within a language group, preserve source order rather than
@@ -1844,6 +1857,33 @@ public static class MediaFileExtensions
 
         TargetResolver.ResolveForContainer(target, file.ToMediaSnapshot());
         return target;
+    }
+
+    /// <summary>
+    /// Where the profile puts these tracks of one type, read from the flags and languages they carry
+    /// now: a track edited by hand (SDH ticked, language changed) lands where the next profile run
+    /// would put it, so a custom conversion does not need a second remux to get there.
+    /// </summary>
+    public static List<TrackSnapshot> OrderLikeProfile(this MediaFile file, Profile profile, List<TrackSnapshot> tracks)
+    {
+        var settings = tracks.Count == 0 ? null : SettingsFor(tracks[0].Type, profile);
+        if (settings == null || (profile.Extras == ExtrasStrategy.KeepAllTracks && PathFilter.IsExtra(file.Path)))
+        {
+            return tracks.OrderBy(t => t.Index).ToList();
+        }
+
+        return tracks.OrderTracks(settings, file.OriginalLanguage);
+    }
+
+    /// <summary>
+    /// The profile's default flags for the tracks of one type, from the flags they carry now. The
+    /// list holds every kept track, audio too: "Forced, or a full subtitle for foreign audio" looks
+    /// at which audio plays.
+    /// </summary>
+    public static void ReassignDefaultFlags(this MediaFile file, Profile profile, List<TrackSnapshot> tracks,
+        MediaTrackType type)
+    {
+        ReassignPreviewDefaultFlags(tracks, SettingsFor(type, profile), type, file.OriginalLanguage);
     }
 
     private static TrackSettings? SettingsFor(MediaTrackType type, Profile profile)

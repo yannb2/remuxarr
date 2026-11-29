@@ -32,6 +32,14 @@
         </div>
     }
 
+    @if (Editor.OrderSetByHand)
+    {
+        <div class="small text-body-secondary mb-2">
+            <i class="bi bi-arrow-down-up me-1"></i>You moved a track, so the order is yours: a flag or language
+            you change no longer moves tracks. Apply the profile again to get its order back.
+        </div>
+    }
+
     <table class="table table-sm align-middle mb-0 mux-card-table">
         <thead>
         <tr>

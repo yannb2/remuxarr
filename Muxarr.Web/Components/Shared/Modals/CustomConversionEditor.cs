@@ -25,6 +25,14 @@ public class CustomConversionEditor
     // is a preview and may never touch this file.
     private Profile? _appliedProfile;
 
+    // The table keeps the applied profile's order and default flags as tracks are edited (SDH
+    // ticked, a language changed, a track ticked back in), so what is queued is what the next
+    // profile run would write and no second remux is needed. Moving a track by hand ends that for
+    // the order; setting Default by hand ends it for that type's default flags. Apply Profile
+    // starts both again.
+    private bool _orderFollowsProfile;
+    private readonly HashSet<MediaTrackType> _defaultsSetByHand = [];
+
     public CustomConversionEditor(MediaFile file)
     {
         _file = file;
@@ -406,6 +414,8 @@ public class CustomConversionEditor
         {
             _selected.Remove(track.Index);
         }
+
+        FollowProfile(track.Type);
     }
 
     /// <summary>
@@ -488,7 +498,48 @@ public class CustomConversionEditor
         }
 
         TakeProfileOrder(target);
+        _orderFollowsProfile = true;
+        _defaultsSetByHand.Clear();
         MarkUnedited();
+    }
+
+    /// <summary>The table's order follows the applied profile: edits that change where a track goes move it.</summary>
+    public bool OrderFollowsProfile => _orderFollowsProfile && _appliedProfile != null;
+
+    /// <summary>A profile filled the table and then a track was moved by hand: the order no longer follows it.</summary>
+    public bool OrderSetByHand => _appliedProfile != null && !_orderFollowsProfile;
+
+    // After an edit: the kept tracks of this type take the profile's order again, in the rows kept
+    // tracks of the type hold now, so an unticked track stays where it is on screen and a ticked one
+    // joins the order. Then the profile's default flags, from the edited flags.
+    private void FollowProfile(MediaTrackType type)
+    {
+        if (_appliedProfile is not { } profile || type == MediaTrackType.Video)
+        {
+            return;
+        }
+
+        if (_orderFollowsProfile)
+        {
+            var rows = _tracks
+                .Select((t, i) => (Track: t, Row: i))
+                .Where(x => x.Track.Type == type && _selected.Contains(x.Track.Index))
+                .ToList();
+            var ordered = _file.OrderLikeProfile(profile, rows.Select(x => x.Track).ToList());
+            for (var i = 0; i < rows.Count; i++)
+            {
+                _tracks[rows[i].Row] = ordered[i];
+            }
+        }
+
+        var kept = _tracks.Where(t => _selected.Contains(t.Index)).ToList();
+        foreach (var flagged in new[] { MediaTrackType.Audio, MediaTrackType.Subtitles })
+        {
+            if (!_defaultsSetByHand.Contains(flagged))
+            {
+                _file.ReassignDefaultFlags(profile, kept, flagged);
+            }
+        }
     }
 
     // The profile's track order (language priority, custom rules...) for the tracks it
@@ -521,8 +572,26 @@ public class CustomConversionEditor
     /// </summary>
     public void Edit(TrackSnapshot track, Action<TrackSnapshot> edit)
     {
+        var before = Placing(track);
+        var wasDefault = track.IsDefault;
+
         track.ApplyTrackEdit(_file, _appliedProfile ?? _file.Profile, _tracks, edit);
+
+        if (track.IsDefault != wasDefault)
+        {
+            // Default set by hand: the profile stops choosing this type's default track.
+            _defaultsSetByHand.Add(track.Type);
+        }
+
+        if (Placing(track) != before && _selected.Contains(track.Index))
+        {
+            FollowProfile(track.Type);
+        }
     }
+
+    // What decides where the profile puts a track and which track it makes default.
+    private static (string?, bool, bool, bool, bool, bool, bool) Placing(TrackSnapshot t) =>
+        (t.LanguageName, t.IsForced, t.IsHearingImpaired, t.IsCommentary, t.IsVisualImpaired, t.IsDub, t.IsOriginal);
 
     /// <summary>Flags set from a track check ("Use these flags", "Commentary or AD?"), or before the modal opens.</summary>
     public void ApplyPresets(IReadOnlyDictionary<int, TrackFlagPreset>? presets)
@@ -597,6 +666,9 @@ public class CustomConversionEditor
 
         _tracks.RemoveAt(index);
         _tracks.Insert(newIndex, track);
+
+        // The order is the user's from here on, until a profile is applied again.
+        _orderFollowsProfile = false;
     }
 
     /// <summary>
