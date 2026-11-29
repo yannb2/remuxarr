@@ -146,6 +146,21 @@ public class ArrApiClient
             : Post<object, ArrCommand>(config, CommandUrl, new { name = "RenameFiles", seriesId = file.ParentId, files = new[] { file.FileId } });
     }
 
+    // The file's record: the names the custom formats read and the formats it has now.
+    public Task<ArrFileDetails?> GetFileDetails(IApiCredentials config, ArrFile file)
+    {
+        return Get<ArrFileDetails>(config, file.IsMovie ? $"/api/v3/moviefile/{file.FileId}" : $"/api/v3/episodefile/{file.FileId}");
+    }
+
+    // Writes the file's scene name through the file editor. Null when the arr took the request; it
+    // still keeps its old name without a word when the name doesn't look like a scene release.
+    public Task<string?> SetSceneName(IApiCredentials config, ArrFile file, string sceneName)
+    {
+        return file.IsMovie
+            ? SendJson<object>(config, HttpMethod.Put, "/api/v3/moviefile/editor", new { movieFileIds = new[] { file.FileId }, sceneName })
+            : SendJson<object>(config, HttpMethod.Put, "/api/v3/episodefile/editor", new { episodeFileIds = new[] { file.FileId }, sceneName });
+    }
+
     public Task<ArrCommand?> GetCommand(IApiCredentials config, int commandId)
     {
         return Get<ArrCommand>(config, $"{CommandUrl}/{commandId}");

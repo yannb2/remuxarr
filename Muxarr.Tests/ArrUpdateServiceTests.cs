@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using Muxarr.Core.Api;
 using Muxarr.Core.Config;
+using Muxarr.Core.Models;
 using Muxarr.Core.Utilities;
 using Muxarr.Data;
 using Muxarr.Data.Entities;
@@ -68,13 +69,88 @@ public class ArrUpdateServiceTests
         StringAssert.Contains(conversion.LogText(), "the name stays");
     }
 
-    private async Task<(string? NewPath, MediaConversion Conversion)> Run(bool renamePreview)
+    [TestMethod]
+    public async Task CountryTag_GoesIntoTheReleaseNameBeforeTheRename()
+    {
+        var sonarr = new FakeSonarr(_dir, true) { SceneName = "Show.S01E01.1080p.BluRay.REMUX.AVC-GRP" };
+
+        var (_, conversion) = await Run(true, "gbr", sonarr);
+
+        Assert.AreEqual("Show.S01E01.1080p.BluRay.REMUX.AVC.GBR-GRP-NAMEFIX", sonarr.SceneName);
+        Assert.IsTrue(sonarr.SceneNameSetBeforeRename);
+        StringAssert.Contains(conversion.LogText(), "Release name in Sonarr set to Show.S01E01.1080p.BluRay.REMUX.AVC.GBR-GRP-NAMEFIX");
+    }
+
+    [TestMethod]
+    public async Task CountryFormatAlreadyThere_LeavesTheReleaseName()
+    {
+        var sonarr = new FakeSonarr(_dir, true) { SceneName = "Show.S01E01.GBR.1080p.BluRay.REMUX.AVC-GRP" };
+
+        await Run(true, "GBR", sonarr);
+
+        Assert.AreEqual(0, sonarr.EditorCalls);
+    }
+
+    [TestMethod]
+    public async Task NoCountryTag_LeavesTheReleaseName()
+    {
+        var sonarr = new FakeSonarr(_dir, true) { SceneName = "Show.S01E01.1080p.BluRay.REMUX.AVC-GRP" };
+
+        await Run(true, null, sonarr);
+
+        Assert.AreEqual(0, sonarr.EditorCalls);
+    }
+
+    [TestMethod]
+    public async Task UnknownCountry_IsSaidInTheLog()
+    {
+        var sonarr = new FakeSonarr(_dir, true);
+
+        var (_, conversion) = await Run(true, "Belgium", sonarr);
+
+        Assert.AreEqual(0, sonarr.EditorCalls);
+        StringAssert.Contains(conversion.LogText(), "not a country code");
+    }
+
+    [TestMethod]
+    public async Task RefusedReleaseName_IsSaidInTheLog()
+    {
+        var sonarr = new FakeSonarr(_dir, true) { SceneName = "Show.S01E01.1080p.BluRay.REMUX.AVC-GRP", RefuseSceneNames = true };
+
+        var (newPath, conversion) = await Run(true, "GBR", sonarr);
+
+        Assert.AreEqual("Show.S01E01.1080p.BluRay.REMUX.AVC-GRP", sonarr.SceneName);
+        StringAssert.Contains(conversion.LogText(), "did not take the release name");
+        Assert.IsNotNull(newPath, "the rename still runs");
+    }
+
+    [TestMethod]
+    public async Task LostFormat_PutsTheOldReleaseNameBack()
+    {
+        var sonarr = new FakeSonarr(_dir, true) { SceneName = "Show.S01E01.1080p.AMZN.WEB-DL.AVC-GRP" };
+        // A format with a "not a -NAMEFIX name" condition, like the codec formats in create_rename_cfs.py
+        sonarr.ExtraFormat = ("AMZN", "AMZN.WEB-DL");
+
+        var (_, conversion) = await Run(true, "GBR", sonarr);
+
+        Assert.AreEqual("Show.S01E01.1080p.AMZN.WEB-DL.AVC-GRP", sonarr.SceneName);
+        StringAssert.Contains(conversion.LogText(), "lost the custom formats AMZN");
+    }
+
+    private async Task<(string? NewPath, MediaConversion Conversion)> Run(bool renamePreview, string? country = null,
+        FakeSonarr? sonarr = null)
     {
         await using var context = new AppDbContext(_dbOptions);
         var file = await context.MediaFiles.SingleAsync();
+        file.Snapshot = new MediaSnapshot();
+        if (country != null)
+        {
+            file.Snapshot.GlobalTags = [new FileTag { Name = "DISC_COUNTRY", Value = country }];
+        }
+
         var conversion = new MediaConversion { Name = "ep", MediaFile = file };
 
-        var handler = new FakeSonarr(_dir, renamePreview);
+        var handler = sonarr ?? new FakeSonarr(_dir, renamePreview);
         var arrApi = new ArrApiClient(NullLogger<ArrApiClient>.Instance, new StubHttpClientFactory(handler));
         var service = new ArrUpdateService(arrApi, NullLogger<ArrUpdateService>.Instance);
 
@@ -93,6 +169,13 @@ public class ArrUpdateServiceTests
     // Enough of Sonarr's API for one episode. The preview paths are relative to the series folder, like the real thing.
     private sealed class FakeSonarr(string dir, bool renamePreview) : HttpMessageHandler
     {
+        public string? SceneName { get; set; }
+        public bool RefuseSceneNames { get; init; }
+        public int EditorCalls { get; private set; }
+        public bool SceneNameSetBeforeRename { get; private set; }
+        public (string Format, string Word)? ExtraFormat { get; set; }
+        private bool _renamed;
+
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
         {
             var path = request.RequestUri!.PathAndQuery;
@@ -100,6 +183,8 @@ public class ArrUpdateServiceTests
             {
                 "/api/v3/episode/55" => new { id = 55, seriesId = 1, hasFile = true, episodeFile = new { id = 7, path = "/tv/Show/ep.mkv" } },
                 "/api/v3/series/1" => new { id = 1, title = "Show", path = "/tv/Show/" },
+                "/api/v3/episodefile/7" => new { id = 7, relativePath = "ep.mkv", path = "/tv/Show/ep.mkv", sceneName = SceneName, customFormats = Formats() },
+                "/api/v3/episodefile/editor" => await Editor(request),
                 "/api/v3/command" => await Command(request),
                 "/api/v3/command/1" => new { id = 1, name = "RescanSeries", status = "completed" },
                 "/api/v3/rename?seriesId=1" => renamePreview
@@ -114,11 +199,38 @@ public class ArrUpdateServiceTests
             };
         }
 
+        // The country formats read the scene name (ep.mkv carries no words), like Sonarr's ReleaseTitleSpecification.
+        private object[] Formats()
+        {
+            var names = Arrkit.Library.Countries.InName(SceneName ?? "").ToList();
+            if (ExtraFormat is { } extra && (SceneName ?? "").Contains(extra.Word) && !SceneName!.EndsWith("-NAMEFIX"))
+            {
+                names.Add(extra.Format);
+            }
+
+            return names.Select((n, i) => (object)new { id = i + 1, name = n }).ToArray();
+        }
+
+        private async Task<object> Editor(HttpRequestMessage request)
+        {
+            EditorCalls++;
+            var json = System.Text.Json.JsonDocument.Parse(await request.Content!.ReadAsStringAsync()).RootElement;
+            var scene = json.GetProperty("sceneName").GetString()!;
+            if (!RefuseSceneNames)
+            {
+                SceneName = scene;
+                SceneNameSetBeforeRename = !_renamed;
+            }
+
+            return Array.Empty<object>();
+        }
+
         private async Task<object> Command(HttpRequestMessage request)
         {
             var json = await request.Content!.ReadAsStringAsync();
             if (json.Contains("RenameFiles"))
             {
+                _renamed = true;
                 File.Move(Path.Combine(dir, "Show", "ep.mkv"), Path.Combine(dir, "Show", "ep [new].mkv"));
             }
 

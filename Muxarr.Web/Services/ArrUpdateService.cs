@@ -1,3 +1,4 @@
+using Arrkit.Library;
 using Microsoft.EntityFrameworkCore;
 using Muxarr.Core.Api;
 using Muxarr.Core.Api.Models;
@@ -14,6 +15,7 @@ namespace Muxarr.Web.Services;
 public class ArrUpdateService(ArrApiClient arrApi, ILogger<ArrUpdateService> logger)
 {
     private static readonly TimeSpan Budget = TimeSpan.FromSeconds(90);
+    private const string DiscCountryTag = "DISC_COUNTRY";
 
     // Returns the new local path when the arr renamed the file.
     public async Task<string?> AfterConversion(MediaConversion conversion, AppDbContext context)
@@ -40,6 +42,11 @@ public class ArrUpdateService(ArrApiClient arrApi, ILogger<ArrUpdateService> log
             {
                 conversion.Log($"{integration.Name} did not finish rescanning the file.", logger, true);
                 return null;
+            }
+
+            if (DateTime.UtcNow < deadline)
+            {
+                await AddCountry(integration, file, conversion);
             }
 
             var rename = DateTime.UtcNow < deadline ? await arrApi.GetRename(integration, file) : null;
@@ -69,6 +76,76 @@ public class ArrUpdateService(ArrApiClient arrApi, ILogger<ArrUpdateService> log
         }
 
         return null;
+    }
+
+    // The [GBR] in a file name comes from a rename-only country custom format, and those read the release
+    // name the arr stored at import and the current file name, never the MKV's DISC_COUNTRY tag. So a
+    // country set in Remuxarr goes into the stored release name (a -NAMEFIX scene name, as
+    // fix_file_info.py writes them) before the rename. Changes nothing when the file already has the format.
+    private async Task AddCountry(Integration integration, ArrFile file, MediaConversion conversion)
+    {
+        var tag = conversion.MediaFile?.Snapshot?.GlobalTags
+            .FirstOrDefault(t => t.Name.Equals(DiscCountryTag, StringComparison.OrdinalIgnoreCase))?.Value;
+        if (string.IsNullOrWhiteSpace(tag))
+        {
+            return;
+        }
+
+        var country = Countries.Normalize(tag);
+        if (country == null)
+        {
+            conversion.Log($"{DiscCountryTag} is \"{tag}\", which is not a country code the file name knows " +
+                           $"({string.Join(", ", Countries.Codes)}). The name gets no country.", logger, true);
+            return;
+        }
+
+        var before = await arrApi.GetFileDetails(integration, file);
+        if (before == null || before.FormatNames.Contains(country))
+        {
+            return;
+        }
+
+        var scene = ReleaseTitles.WithCountry(before.ReleaseTitle, before.FileName, country);
+        var error = await arrApi.SetSceneName(integration, file, scene);
+        var after = error == null ? await arrApi.GetFileDetails(integration, file) : null;
+        if (after == null || after.SceneName != scene)
+        {
+            conversion.Log($"{integration.Name} did not take the release name {scene}" +
+                           (error != null ? $": {error}" : "") + $", so the file name gets no [{country}].", logger, true);
+            return;
+        }
+
+        conversion.Log($"Release name in {integration.Name} set to {scene} for the country {country}.", logger);
+        if (!after.FormatNames.Contains(country))
+        {
+            conversion.Log($"{integration.Name} has no {country} custom format, so the file name gets no [{country}]. " +
+                           "Run create_rename_cfs.py to add the country formats.", logger, true);
+        }
+
+        // A country changed in the tag: the old one may still be in the current file name, which the formats read too.
+        var others = Countries.Codes.Where(c => c != country && after.FormatNames.Contains(c)).ToList();
+        if (others.Count > 0)
+        {
+            conversion.Log($"{integration.Name} still reads {string.Join(", ", others)} from the current file name, " +
+                           "so the new name may show both countries.", logger, true);
+        }
+
+        // An old country leaving the release name is the point; any other format lost is not.
+        var lost = before.FormatNames.Except(after.FormatNames).Where(n => !Countries.Codes.Contains(n)).ToList();
+
+        if (lost.Count == 0)
+        {
+            return;
+        }
+
+        // Put the old name back when there was one; the arr keeps a scene name it can't clear.
+        var restored = !string.IsNullOrWhiteSpace(before.SceneName)
+                       && await arrApi.SetSceneName(integration, file, before.SceneName) == null;
+        conversion.Log($"The new release name lost the custom formats {string.Join(", ", lost)}, " +
+                       (restored
+                           ? $"so the old one ({before.SceneName}) is back and the file name gets no [{country}]."
+                           : $"check the file in {integration.Name} (the release name was {before.ReleaseTitle})."),
+            logger, true);
     }
 
     // Rename previews are relative to the series or movie folder, in the arr's own separators.
