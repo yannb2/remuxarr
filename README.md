@@ -181,14 +181,21 @@ The profile's Subtitles section has **Add an SRT without SDH when a language onl
 (off by default, MKV only), as Ripparr has. When every full subtitle track (not forced, not commentary)
 the profile keeps in a language is SDH and one of them is PGS, the conversion:
 
+0. counts a track as SDH when the file flags it, its name says so, or the conversion sets the flag (an SDH
+   flag ticked in the file page's Tracks table gives the SRT in that same conversion). A PGS track with no
+   SDH flag in a language that has no plain text track is checked first, as Ripparr does: Tesseract reads
+   120 captions from slices spread over the film, and a track with SDH text in a tenth of them is flagged
+   SDH in the output and treated as such (discs often leave the flag off, French "SME" tracks especially);
+
 1. extracts that PGS track with mkvextract and reads every caption with Tesseract;
 2. takes the SDH text out ([door slams], JOHN:, ♪) and drops captions that were nothing else;
 3. muxes the SRT in with the remux, named and placed by running the profile on the file as if the SRT
    were already there, so the next scan leaves it alone. If the profile would drop an SRT, none is made.
 
 A track that gives no SRT (Tesseract missing, no text) is logged and the file is converted as if the
-setting were off. Custom conversions never add one. Reading a film takes a few minutes; files already
-in the library get it the next time they are queued.
+setting were off. A custom conversion adds one too, from the flags it sets, but is never sampled: its
+flags are the ones chosen in the table. Reading a film takes a few minutes; files already in the library
+get it the next time they are queued.
 
 ### Order within a language
 

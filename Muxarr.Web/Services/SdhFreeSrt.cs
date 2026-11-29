@@ -25,17 +25,11 @@ public static class SdhFreeSrt
             return [];
         }
 
-        var source = file.Snapshot.Tracks.GroupBy(t => t.Index).ToDictionary(g => g.Key, g => g.First());
-        var full = target.Tracks
-            .Where(t => t.Type == MediaTrackType.Subtitles && source.ContainsKey(t.Index))
-            .Select(t => (Plan: t, Source: source[t.Index]))
-            .Select(x => (x.Plan, x.Source,
-                Language: x.Plan.LanguageCode ?? x.Source.LanguageCode,
-                Forced: x.Plan.IsForced ?? x.Source.IsForced,
-                Commentary: x.Plan.IsCommentary ?? x.Source.IsCommentary,
-                Sdh: x.Plan.IsHearingImpaired ?? x.Source.IsHearingImpaired))
-            .Where(x => !x.Forced && !x.Commentary)
-            .ToList();
+        var full = FullTracks(file, target);
+
+        // Placed as the profile would place it on the file with the flags this plan gives
+        // (a flag just set in the Tracks table counts, not only the file's own).
+        var planned = WithSdhFlags(file, full.Where(x => x.Sdh).Select(x => x.Source.Index).ToHashSet());
 
         var candidates = new List<Candidate>();
         foreach (var language in full.GroupBy(x => Base(x.Language)))
@@ -51,7 +45,7 @@ public static class SdhFreeSrt
                 continue;
             }
 
-            var placed = PlaceByProfile(file, target, profile, pgs.Source, pgs.Language);
+            var placed = PlaceByProfile(planned, target, profile, pgs.Source, pgs.Language);
             if (placed != null)
             {
                 candidates.Add(placed with { SourceIndex = pgs.Source.Index });
@@ -59,6 +53,142 @@ public static class SdhFreeSrt
         }
 
         return candidates;
+    }
+
+    // The subtitle tracks the plan keeps that are neither forced nor commentary.
+    private static List<(TrackPlan Plan, TrackSnapshot Source, string Language, bool Sdh)> FullTracks(
+        MediaFile file, ConversionPlan target)
+    {
+        var source = file.Snapshot.Tracks.GroupBy(t => t.Index).ToDictionary(g => g.Key, g => g.First());
+        return target.Tracks
+            .Where(t => t.Type == MediaTrackType.Subtitles && source.ContainsKey(t.Index))
+            .Select(t => (Plan: t, Source: source[t.Index]))
+            .Where(x => !(x.Plan.IsForced ?? x.Source.IsForced) && !(x.Plan.IsCommentary ?? x.Source.IsCommentary))
+            .Select(x => (x.Plan, x.Source,
+                Language: x.Plan.LanguageCode ?? x.Source.LanguageCode,
+                Sdh: x.Plan.IsHearingImpaired ?? x.Source.IsHearingImpaired))
+            .ToList();
+    }
+
+    /// <summary>
+    /// PGS tracks to check before <see cref="Find"/>, as Ripparr does: discs often leave the SDH
+    /// flag off (French "SME" tracks are usually just "Français"), so a language whose kept full
+    /// tracks are all SDH or unflagged PGS gets its unflagged PGS tracks sampled. A language with
+    /// a plain text track, or none in a known language, is left alone.
+    /// </summary>
+    public static List<TrackSnapshot> TracksToCheck(MediaFile file, ConversionPlan target, Profile? profile)
+    {
+        if (profile?.SubtitleSettings is not { AddSrtWithoutSdh: true }
+            || file.Snapshot.ContainerType.ToContainerFamily() != ContainerFamily.Matroska)
+        {
+            return [];
+        }
+
+        var check = new List<TrackSnapshot>();
+        foreach (var language in FullTracks(file, target).GroupBy(x => Base(x.Language)))
+        {
+            if (language.Key is "" or "und")
+            {
+                continue;
+            }
+
+            var unknown = language.Where(x => !x.Sdh).ToList();
+            if (unknown.Count > 0 && unknown.All(x => IsPgs(x.Source)))
+            {
+                check.AddRange(unknown.Select(x => x.Source));
+            }
+        }
+
+        return check;
+    }
+
+    /// <summary>
+    /// Reads a sample of each track (Ripparr's SDH check: 120 captions from slices spread over
+    /// the film) and returns the indexes of the ones that are SDH.
+    /// </summary>
+    public static async Task<HashSet<int>> CheckSdhAsync(MediaFile file, IEnumerable<TrackSnapshot> tracks,
+        string workFolder, Action<string> log, CancellationToken token)
+    {
+        var sdh = new HashSet<int>();
+        foreach (var track in tracks)
+        {
+            var folder = Path.Combine(workFolder, $"check{track.Index}");
+            Directory.CreateDirectory(folder);
+            var duration = track.DurationMs > 0 ? track.DurationMs : file.Snapshot.DurationMs;
+            var sample = await TrackSampler.SubtitlesAsync(file.Path, track.Index, track.Codec, duration, folder, token);
+            if (sample.Count == 0)
+            {
+                log($"Track {track.Index} ({track.LanguageCode}) is not flagged SDH and no captions were found in a sample: left as it is.");
+                continue;
+            }
+
+            var captions = await TrackSampler.ReadAsync(sample, track.LanguageCode, "tesseract", folder, token);
+            var guess = SubtitleClassifier.Guess(captions, false);
+            log($"Track {track.Index} ({track.LanguageCode}) is not flagged SDH; checked a sample: {guess.Reason}. " +
+                (guess.Sdh ? "It is SDH." : "Not SDH."));
+            if (guess.Sdh)
+            {
+                sdh.Add(track.Index);
+            }
+        }
+
+        return sdh;
+    }
+
+    /// <summary>A copy of the file, for planning, with these tracks flagged SDH.</summary>
+    public static MediaFile WithSdhFlags(MediaFile file, IReadOnlySet<int> indexes)
+    {
+        return CopyWith(file, file.Snapshot.Tracks.Select(t =>
+        {
+            var copy = Copy(t);
+            copy.IsHearingImpaired |= indexes.Contains(t.Index);
+            return copy;
+        }).ToList());
+    }
+
+    private static bool IsPgs(IMediaTrack track) =>
+        SubtitleCodecExtensions.ParseSubtitleCodec(track.Codec) == SubtitleCodec.Pgs;
+
+    private static TrackSnapshot Copy(TrackSnapshot track)
+    {
+        var copy = new TrackSnapshot();
+        foreach (var property in typeof(TrackSnapshot).GetProperties()
+                     .Where(p => p is { CanRead: true, CanWrite: true } && p.Name != nameof(TrackSnapshot.Snapshot)))
+        {
+            property.SetValue(copy, property.GetValue(track));
+        }
+
+        return copy;
+    }
+
+    // The file with other tracks: what the profile would plan if the file had them.
+    private static MediaFile CopyWith(MediaFile file, List<TrackSnapshot> tracks)
+    {
+        return new MediaFile
+        {
+            Id = file.Id,
+            ProfileId = file.ProfileId,
+            Profile = file.Profile,
+            Title = file.Title,
+            OriginalLanguage = file.OriginalLanguage,
+            Path = file.Path,
+            Size = file.Size,
+            OriginalTrackNames = file.OriginalTrackNames,
+            Snapshot = new MediaSnapshot
+            {
+                ContainerType = file.Snapshot.ContainerType,
+                Title = file.Snapshot.Title,
+                Resolution = file.Snapshot.Resolution,
+                DurationMs = file.Snapshot.DurationMs,
+                VideoBitDepth = file.Snapshot.VideoBitDepth,
+                TrackCount = tracks.Count,
+                HasChapters = file.Snapshot.HasChapters,
+                HasAttachments = file.Snapshot.HasAttachments,
+                Chapters = file.Snapshot.Chapters,
+                GlobalTags = file.Snapshot.GlobalTags,
+                Tracks = tracks
+            }
+        };
     }
 
     // Runs the profile on the file with the SRT added. Null when the profile
@@ -77,30 +207,7 @@ public static class SdhFreeSrt
             DurationMs = pgs.DurationMs
         };
 
-        var withSrt = new MediaFile
-        {
-            Id = file.Id,
-            ProfileId = file.ProfileId,
-            Title = file.Title,
-            OriginalLanguage = file.OriginalLanguage,
-            Path = file.Path,
-            Size = file.Size,
-            OriginalTrackNames = file.OriginalTrackNames,
-            Snapshot = new MediaSnapshot
-            {
-                ContainerType = file.Snapshot.ContainerType,
-                Title = file.Snapshot.Title,
-                Resolution = file.Snapshot.Resolution,
-                DurationMs = file.Snapshot.DurationMs,
-                VideoBitDepth = file.Snapshot.VideoBitDepth,
-                TrackCount = file.Snapshot.TrackCount + 1,
-                HasChapters = file.Snapshot.HasChapters,
-                HasAttachments = file.Snapshot.HasAttachments,
-                Chapters = file.Snapshot.Chapters,
-                GlobalTags = file.Snapshot.GlobalTags,
-                Tracks = [..file.Snapshot.Tracks, srt]
-            }
-        };
+        var withSrt = CopyWith(file, [..file.Snapshot.Tracks, srt]);
 
         var plan = withSrt.BuildTargetFromProfile(profile).Tracks;
         var position = plan.FindIndex(t => t.Index == srt.Index);
