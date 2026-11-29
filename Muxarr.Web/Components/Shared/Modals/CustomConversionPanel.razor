@@ -216,7 +216,8 @@
                 <tr>
                     <td colspan="2" class="border-0"></td>
                     <td colspan="@(Columns - 2)" class="pt-0">
-                        <TrackCheckResult Session="Checks" Track="track" OnFlags="preset => SetFlags(track, preset)"/>
+                        <TrackCheckResult Session="Checks" Track="track" OnFlags="preset => SetFlags(track, preset)"
+                                          Kept="isChecked" OnDrop="() => Untick(track)"/>
                     </td>
                 </tr>
             }
@@ -226,6 +227,27 @@
 
     @if (Checks != null)
     {
+        var ticked = Editor.Tracks.Where(t => TrackCheckSession.CanRead(t) && Editor.IsSelected(t)).ToList();
+        @if (ticked.Count > 0)
+        {
+            <div class="d-flex align-items-center flex-wrap gap-2 mt-3">
+                <span class="small text-muted">Check the @ticked.Count ticked subtitle track@(ticked.Count == 1 ? "" : "s"):</span>
+                <button type="button" class="btn btn-sm btn-outline-primary" disabled="@(Checks.AllStatus != null)"
+                        title="A sample of each track (seconds each): SDH, commentary, empty"
+                        @onclick="() => Checks.CheckAll(ticked, false)">
+                    <i class="bi bi-search me-1"></i>Sample
+                </button>
+                <button type="button" class="btn btn-sm btn-outline-primary" disabled="@(Checks.AllStatus != null)"
+                        title="Every caption of each track (a few minutes each for a remux): exact counts, empty, SDH and commentary on all captions"
+                        @onclick="() => Checks.CheckAll(ticked, true)">
+                    <i class="bi bi-list-check me-1"></i>Whole tracks
+                </button>
+                @if (Checks.AllStatus != null)
+                {
+                    <span class="small text-muted"><span class="spinner-border spinner-border-sm me-1"></span>@Checks.AllStatus</span>
+                }
+            </div>
+        }
         <TrackCheckCompare Session="Checks"/>
     }
 
@@ -582,6 +604,14 @@
     private void ToggleTrack(TrackSnapshot track)
     {
         Editor.ToggleTrack(track);
+    }
+
+    private void Untick(TrackSnapshot track)
+    {
+        if (Editor.IsSelected(track))
+        {
+            Editor.ToggleTrack(track);
+        }
     }
 
     private TrackSnapshot? CurrentOf(TrackSnapshot track) =>

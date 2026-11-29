@@ -28,9 +28,14 @@
                     <i class="bi bi-card-text"></i>
                 </button>
             </ToolTip>
-            <ToolTip Tip="Check whether this track reads like SDH or a commentary">
+            <ToolTip Tip="Check a sample (seconds): does this track read like SDH or a commentary, or is it empty?">
                 <button type="button" class="btn btn-sm btn-outline-secondary" disabled="@state.Busy" @onclick="() => Session.Check(Track)">
                     <i class="bi @(state.Busy ? "bi-hourglass-split" : "bi-search")"></i>
+                </button>
+            </ToolTip>
+            <ToolTip Tip="Check the whole track: every caption, exact counts, empty or not, SDH and commentary on all of them (a few minutes for a remux)">
+                <button type="button" class="btn btn-sm btn-outline-secondary" disabled="@state.Busy" @onclick="() => Session.CheckWhole(Track)">
+                    <i class="bi bi-list-check"></i>
                 </button>
             </ToolTip>
             @if (TrackSampler.IsPictures(Track.Codec))

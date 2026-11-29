@@ -141,6 +141,10 @@ file), on each audio and subtitle row, next to the track's name and flags:
 - **Preview** (card) shows up to 24 captions of a subtitle track: pictures for PGS, text for SRT and ASS.
 - **Check** (magnifier) reads up to 120 captions (Tesseract OCR for PGS, in the language the row has)
   and says whether the track looks like SDH (sound descriptions, speaker labels, lyrics) or a commentary.
+- **Whole track** (list with ticks) reads every caption of the track in one ffmpeg run, then runs the
+  same SDH and commentary check on all of them, with the exact count ("Whole track: 1,412 captions
+  (3 forced)"). A PGS track needs Tesseract on every picture, so a long film takes a few minutes; the
+  row shows how far the OCR has got.
 
 What they find opens on a row under the track, each part with its own Close. When the check disagrees
 with the row's flags, **Use these flags** sets SDH and commentary on that row. A lossy stereo track after a
@@ -153,9 +157,19 @@ their captions up by time (from the same slices), as Ripparr's compare page does
 forced track from the full one, or SDH from plain subtitles. The results stay when the table is filled
 again from the profile.
 
-Only 12 slices of 40 seconds, spread over the film past the titles and before the credits, are read
-with ffmpeg, so a 60 GB remux takes seconds, not a full read. VobSub and DVB picture subtitles are not
-read. The image ships Tesseract with English, French, German, Spanish and Italian.
+**Empty tracks.** A subtitle track with no captions is shown as **Empty** without any check, from the
+statistics tags mkvmerge and MakeMKV write (NUMBER_OF_FRAMES). A track that is not forced but has fewer
+than 10 captions in a film over 20 minutes gets **Only ~N captions**, with a **Forced** button. A sample
+check that finds no caption in the slices says so and suggests the whole track; the whole-track check
+also catches PGS tracks that only hold blank pictures. Each of these has a **Leave it out** button that
+unticks the track, so the conversion drops it.
+
+**Check the ticked tracks.** Above Side by side, **Sample** and **Whole tracks** run the check on every
+ticked subtitle track (that can be read), one after the other, with the results on each row.
+
+Preview, Check and Compare read only 12 slices of 40 seconds, spread over the film past the titles and
+before the credits, with ffmpeg, so a 60 GB remux takes seconds, not a full read. VobSub and DVB picture
+subtitles are not read. The image ships Tesseract with English, French, German, Spanish and Italian.
 
 ### Release label and progress
 
