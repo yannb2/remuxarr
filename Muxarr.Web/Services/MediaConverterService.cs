@@ -652,6 +652,43 @@ public class MediaConverterService(
         else if (!conversion.IsCustomConversion)
         {
             conversion.ConversionPlan = conversion.MediaFile.BuildTargetFromProfile(conversion.MediaFile.Profile);
+
+            // "Add an SRT without SDH": discs often leave the SDH flag off, so the
+            // unflagged picture tracks that decide it are checked on a sample first, and
+            // the profile runs again with the ones found SDH flagged (as Ripparr does).
+            var toCheck = SdhFreeSrt.TracksToCheck(conversion.MediaFile, conversion.ConversionPlan, conversion.MediaFile.Profile);
+            if (toCheck.Count > 0)
+            {
+                Step(conversion, "Checking subtitle tracks for SDH", 0);
+                var checkFolder = Path.Combine(Path.GetTempPath(), "muxarr-srt", conversion.Id + "-check");
+                try
+                {
+                    var sdh = await SdhFreeSrt.CheckSdhAsync(conversion.MediaFile, toCheck, checkFolder,
+                        line => conversion.Log(line, logger), token);
+                    if (sdh.Count > 0)
+                    {
+                        conversion.ConversionPlan = SdhFreeSrt.WithSdhFlags(conversion.MediaFile, sdh)
+                            .BuildTargetFromProfile(conversion.MediaFile.Profile);
+                    }
+                }
+                catch (OperationCanceledException)
+                {
+                    DeleteFolder(conversion, checkFolder);
+                    conversion.Log("Conversion was cancelled.", logger);
+                    conversion.State = ConversionState.Cancelled;
+                    await context.SaveChangesAsync(CancellationToken.None);
+                    ConverterStateChanged?.Invoke(new ConverterProgressEvent(conversion));
+                    return;
+                }
+                catch (Exception e) when (e is InvalidOperationException or IOException or InvalidDataException)
+                {
+                    conversion.Log($"Warning: the SDH check failed ({e.Message}); the tracks keep their flags.", logger);
+                }
+                finally
+                {
+                    DeleteFolder(conversion, checkFolder);
+                }
+            }
         }
         else
         {
@@ -699,9 +736,9 @@ public class MediaConverterService(
         var strategy = result.Strategy;
 
         // An SRT without SDH is a new track, so it always takes a remux.
-        var srtCandidates = conversion.IsCustomConversion
-            ? []
-            : SdhFreeSrt.Find(conversion.MediaFile, conversion.ConversionPlan, conversion.MediaFile.Profile);
+        // A custom conversion counts too, with the flags it sets: an SDH flag ticked in
+        // the Tracks table gives the SRT in the same conversion.
+        var srtCandidates = SdhFreeSrt.Find(conversion.MediaFile, conversion.ConversionPlan, conversion.MediaFile.Profile);
         var srtFolder = Path.Combine(Path.GetTempPath(), "muxarr-srt", conversion.Id.ToString());
         if (srtCandidates.Count > 0)
         {

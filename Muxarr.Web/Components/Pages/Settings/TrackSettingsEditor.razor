@@ -72,8 +72,9 @@
                     <small class="form-text text-muted d-block">MKV only. When every full subtitle track a language
                         keeps (not forced, not commentary) is SDH and one is PGS, Remuxarr reads that track with
                         Tesseract and adds an SRT of it with the SDH text ([door slams], JOHN:, ♪) taken out, named
-                        and placed by this profile. Reading a film's captions takes a few minutes. Applies to files
-                        converted with the profile, not to custom conversions.</small>
+                        and placed by this profile. A PGS track with no SDH flag is checked on a sample first (French
+                        discs often leave the flag off), and an SDH flag ticked on the file page counts in the same
+                        conversion. Reading a film's captions takes a few minutes.</small>
                 </div>
             }
 
