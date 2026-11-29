@@ -526,6 +526,7 @@ public class CustomConversionEditor
                 t.IsHearingImpaired = preset.HearingImpaired ?? t.IsHearingImpaired;
                 t.IsCommentary = preset.Commentary ?? t.IsCommentary;
                 t.IsVisualImpaired = preset.VisualImpaired ?? t.IsVisualImpaired;
+                t.IsForced = preset.Forced ?? t.IsForced;
             });
         }
     }
@@ -621,4 +622,4 @@ public class CustomConversionEditor
 }
 
 /// <summary>Flags to set on one track when the custom conversion opens; null leaves a flag as it is.</summary>
-public sealed record TrackFlagPreset(bool? HearingImpaired = null, bool? Commentary = null, bool? VisualImpaired = null);
+public sealed record TrackFlagPreset(bool? HearingImpaired = null, bool? Commentary = null, bool? VisualImpaired = null, bool? Forced = null);

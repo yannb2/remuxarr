@@ -1,5 +1,6 @@
 using Arrkit.Subtitles;
 using Muxarr.Core.Extensions;
+using Muxarr.Core.FFmpeg;
 using Muxarr.Core.Models;
 using Muxarr.Data.Entities;
 using Muxarr.Data.Extensions;
@@ -34,7 +35,36 @@ public sealed class TrackCheckSession : IDisposable
     }
 
     /// <summary>The file as last loaded; a reload of the same file keeps the results.</summary>
-    public MediaFile File { get; set; }
+    public MediaFile File
+    {
+        get => _file;
+        set
+        {
+            _file = value;
+            _frames = null;
+        }
+    }
+
+    private MediaFile _file = null!;
+    private Dictionary<int, long>? _frames;
+
+    /// <summary>A subtitle track counts as nearly empty under this many captions (a full track has hundreds).</summary>
+    public const int FewCaptions = 10;
+
+    /// <summary>
+    /// About how many captions the file's statistics tags give a subtitle track; null without them.
+    /// No read of the file: the tags are in the scan's ffprobe output.
+    /// </summary>
+    public long? TaggedCaptions(IMediaTrack track)
+    {
+        _frames ??= TrackStatistics.Frames(File.ProbeOutput);
+        return track.Type == MediaTrackType.Subtitles && _frames.TryGetValue(track.Index, out var frames)
+            ? TrackStatistics.Captions(frames, TrackSampler.IsPictures(track.Codec))
+            : null;
+    }
+
+    /// <summary>Busy checking every ticked track; the text says which one.</summary>
+    public string? AllStatus { get; private set; }
 
     /// <summary>
     /// Stereo tracks after the multichannel one in the same language: a commentary or an audio
@@ -108,9 +138,11 @@ public sealed class TrackCheckSession : IDisposable
         await Run(state, $"Reading {TrackSampler.Slices} slices of the track...", async folder =>
         {
             var sample = await TrackSampler.SubtitlesAsync(File.Path, track.Index, track.Codec, Duration(track), folder, _cancel.Token);
+            state.Whole = false;
+            state.Captions = null;
+            state.Empty = sample.Count == 0;
             if (sample.Count == 0)
             {
-                state.Error = "No captions in the slices read: nothing to check.";
                 return;
             }
 
@@ -126,6 +158,69 @@ public sealed class TrackCheckSession : IDisposable
             state.Guess = SubtitleClassifier.Guess(captions, false);
         });
     }
+
+    /// <summary>
+    /// Reads every caption of the track (one pass over the whole file, minutes for a remux), counts
+    /// them, and runs the SDH and commentary check on all of them, as Ripparr's Read subtitles does.
+    /// </summary>
+    public async Task CheckWhole(IMediaTrack track)
+    {
+        var state = StateOf(track.Index);
+        state.Guess = null;
+        await Run(state, "Reading the whole track (a few minutes for a remux)...", async folder =>
+        {
+            var whole = await TrackSampler.WholeTrackAsync(File.Path, track.Index, track.Codec, folder, _cancel.Token);
+            state.Whole = true;
+            state.Captions = whole.Count;
+            state.ForcedCaptions = whole.Pictures.Count(c => c.Forced);
+            state.Empty = whole.Count == 0;
+            if (whole.Count == 0)
+            {
+                return;
+            }
+
+            var done = -1;
+            if (whole.Pictures.Count > 0)
+            {
+                state.Status = $"Reading all {whole.Count} captions with Tesseract...";
+                await RaiseChanged();
+            }
+
+            var captions = await TrackSampler.ReadAllAsync(whole, track.LanguageCode, "tesseract", folder, p =>
+            {
+                var percent = (int)(p * 100) / 5 * 5;
+                if (Interlocked.Exchange(ref done, percent) != percent)
+                {
+                    state.Status = $"Reading all {whole.Count} captions with Tesseract... {percent}%";
+                    _ = RaiseChanged();
+                }
+            }, _cancel.Token);
+            state.Guess = SubtitleClassifier.Guess(captions, false);
+        });
+    }
+
+    /// <summary>Checks the tracks one after the other: a sample of each, or each whole track.</summary>
+    public async Task CheckAll(IReadOnlyList<TrackSnapshot> tracks, bool whole)
+    {
+        try
+        {
+            for (var i = 0; i < tracks.Count && !_cancel.IsCancellationRequested; i++)
+            {
+                AllStatus = $"Checking track {tracks[i].Index} ({i + 1} of {tracks.Count}){(whole ? ", whole track" : "")}...";
+                await RaiseChanged();
+                await (whole ? CheckWhole(tracks[i]) : Check(tracks[i]));
+            }
+        }
+        finally
+        {
+            AllStatus = null;
+            await RaiseChanged();
+        }
+    }
+
+    /// <summary>Subtitle tracks the checks can read (PGS and text; not VobSub or DVB pictures).</summary>
+    public static bool CanRead(IMediaTrack track) =>
+        track.Type == MediaTrackType.Subtitles && !TrackSampler.IsUnreadablePictures(track.Codec);
 
     private async Task Run(TrackCheckState state, string status, Func<string, Task> work)
     {
@@ -305,6 +400,17 @@ public sealed class TrackCheckState
     public string? Audio { get; set; }
     public TimeSpan AudioAt { get; set; }
     public TrackGuess? Guess { get; set; }
+
+    /// <summary>The last check read the whole track (exact counts), not slices.</summary>
+    public bool Whole { get; set; }
+
+    /// <summary>Captions the whole-track check found; null after a sample.</summary>
+    public int? Captions { get; set; }
+
+    public int ForcedCaptions { get; set; }
+
+    /// <summary>The last check found no caption: in the whole track, or in every slice read.</summary>
+    public bool Empty { get; set; }
     public List<(TimeSpan At, string Image)>? Pictures { get; set; }
     public List<SrtCue>? Texts { get; set; }
     public int Found { get; set; }
@@ -313,7 +419,7 @@ public sealed class TrackCheckState
     public bool HasPreview => Pictures != null || Texts != null;
 
     /// <summary>Something to show under the track: progress, an error, the audio player, a check or a preview.</summary>
-    public bool HasResult => (Busy && Status != null) || Error != null || Audio != null || Guess != null || HasPreview;
+    public bool HasResult => (Busy && Status != null) || Error != null || Audio != null || Guess != null || Empty || HasPreview;
 
     public void ClosePreview()
     {
@@ -326,6 +432,8 @@ public sealed class TrackCheckState
         Error = null;
         Audio = null;
         Guess = null;
+        Empty = false;
+        Captions = null;
         ClosePreview();
     }
 }
