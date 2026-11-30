@@ -75,6 +75,34 @@
         </div>
     </div>
 
+    <!-- Why the dashboard counts this file under Metadata issues -->
+    @if (File.HasNonStandardMetadata || File.HasRemovableChapters || _issues.Count > 0)
+    {
+        <div class="alert @(_issues.Count > 0 ? "alert-warning" : "alert-secondary") py-2 px-3 mb-4 small" data-testid="metadata-issues">
+            @if (_issues.Count > 0)
+            {
+                <div class="fw-semibold mb-1">
+                    <i class="bi bi-exclamation-triangle me-1"></i>Metadata issues: what @(File.Profile?.Name ?? "the profile") would still change
+                </div>
+                <ul class="mb-1 ps-3">
+                    @foreach (var issue in _issues)
+                    {
+                        <li><strong>@issue.What</strong>: @issue.Detail</li>
+                    }
+                </ul>
+                <div class="text-body-secondary">The tracks concerned are highlighted below. Add to Queue runs the
+                    profile and fixes them; change the profile if it should not.</div>
+            }
+            else
+            {
+                <i class="bi bi-info-circle me-1"></i>
+                <text>The dashboard counts this file under Metadata issues from its last scan, but
+                    @(File.Profile?.Name ?? "the profile") would change nothing now (the rules or the profile changed
+                    since). <strong>Analyze File</strong> scans it again and clears it.</text>
+            }
+        </div>
+    }
+
     <!-- Tracks: the custom conversion inline, filled from the profile -->
     <div class="border rounded p-4 mb-4">
         <div class="d-flex align-items-center flex-wrap gap-2 mb-2">
@@ -105,6 +133,7 @@
         {
             <div class="table-responsive">
                 <CustomConversionPanel @key="_editor" Editor="_editor" File="File" Checks="_checks" ShowCurrent="true" ShowProfileBar="false" Open="true"
+                                        Issues="_issues"
                                         OnEditedChanged="_ => StateHasChanged()">
                     <LeftActions>
                         <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="FillEditor">
@@ -231,6 +260,9 @@
     private Profile? _editorProfile;
     private int? _editorSnapshotId;
     private List<Profile> _profiles = new();
+
+    // What the file's own profile would still change: the dashboard's Metadata issues, spelled out.
+    private List<MetadataIssue> _issues = [];
     private int _selectedProfileId;
     private Profile? _selectedProfile;
     private bool _isSubmitting;
@@ -363,6 +395,12 @@
         if (File == null)
         {
             return;
+        }
+
+        _issues = File.MetadataIssues(File.Profile);
+        if (File.Profile is { RemoveChapters: true } && File.Snapshot.HasChapters)
+        {
+            _issues.Add(new MetadataIssue(null, null, "Chapters", "the profile's \"Remove chapters\" is on"));
         }
 
         _editor = new CustomConversionEditor(File);

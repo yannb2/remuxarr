@@ -152,6 +152,12 @@ Below the tracks, always open:
 - **Tags Before / Tags After** (1.12.1): a conversion's details page shows the file's global tags under
   the tracks, before and after, like the tracks: each tag the conversion added, changed (with "was ...")
   or removed is marked, and Tags After counts them. Any tag change shows, not only the ones above.
+- **Metadata issues, spelled out** (1.12.2): a file the dashboard counts under Metadata issues says why at the
+  top of its page: each thing its profile would still change, with the rule behind it ("Track 1 (English
+  TrueHD): Original flag off -> on (audio in the film's original language (English) gets it)", a name the
+  template would rewrite, a language code, the audio or subtitle order). Those tracks are highlighted in the
+  table with the same line. When the count comes from an older scan and nothing would change now, the box says
+  so: Analyze File scans the file again. "Now:" under a track also shows the Original flag.
 
 The file title is at the top. There is one queue button, **Add to Queue** at the top of the page. Once
 anything in the table is changed (a track ticked or unticked, moved, renamed, a language or a flag, the
