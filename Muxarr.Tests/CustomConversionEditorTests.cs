@@ -218,10 +218,14 @@ public class CustomConversionEditorTests
         var editor = new CustomConversionEditor(file);
         var track = editor.Tracks.Single(t => t.Type == MediaTrackType.Audio);
 
-        editor.Describe(track, "Isolated score");
+        editor.Describe(track, "Remastered mix");
 
-        Assert.AreEqual("English - AC-3 2.0 (Isolated score)", track.Name);
-        Assert.AreEqual("Isolated score", editor.DescriptionOf(track));
+        Assert.AreEqual("English - AC-3 2.0 (Remastered mix)", track.Name);
+        Assert.AreEqual("Remastered mix", editor.DescriptionOf(track));
+
+        // A special-track word goes after the language instead.
+        editor.Describe(track, "Isolated score");
+        Assert.AreEqual("English (Isolated Score) - AC-3 2.0", track.Name);
     }
 
     [TestMethod]
@@ -284,7 +288,7 @@ public class CustomConversionEditorTests
         Assert.AreEqual("", editor.DescriptionOf(subtitles[1]));
 
         editor.ApplyProfile(profile);
-        CollectionAssert.AreEquivalent(new[] { "English - PGS (Trivia)", "English (Commentary #2) - PGS" },
+        CollectionAssert.AreEquivalent(new[] { "English (Trivia) - PGS", "English (Commentary #2) - PGS" },
             editor.Tracks.Where(t => t.Type == MediaTrackType.Subtitles).Select(t => t.Name).ToArray());
     }
 

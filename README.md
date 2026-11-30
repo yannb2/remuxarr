@@ -184,8 +184,10 @@ Below the tracks, always open:
   you changed by hand only gets a name when one original of its kind is left; otherwise it shows none.
 - **Special tracks** (1.13.0): MKV has no flag for an isolated score, a music and effects mix, a sing-along,
   karaoke, lyrics, trivia or pop-up track, so only the name says what it is. A track whose name (or the name it
-  arrived with) has one of these words keeps it through the naming templates, as `{description}` or in
-  brackets at the end ("English - PGS (Trivia)"). It is kept on top of a language's track limit, never becomes
+  arrived with) has one of these words keeps it through the naming templates: as `{description}` when the
+  template has it, else in brackets right after the language, the way the overrides write "(SDH)":
+  "English (Sing-Along) - PGS", "French (Canada) (Sing-Along) - PGS" (1.13.2; 1.13.0 put it at the end, and
+  the next run moves it). It is kept on top of a language's track limit, never becomes
   the default track, doesn't count as its language being there, sorts with the commentary, and is left out of
   the SDH check, the "Commentary or AD?" hint and the "few captions" hint. The word list is in
   **Settings > Processing > Special tracks**, one kind per line, label first; the defaults live in arrkit

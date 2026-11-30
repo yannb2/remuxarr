@@ -15,7 +15,7 @@ namespace Muxarr.Tests;
 public class SpecialTrackTests
 {
     [TestMethod]
-    public void Name_TemplateWithoutDescription_KeepsTheWordInBrackets_AndConverges()
+    public void Name_TemplateWithoutDescription_PutsTheWordAfterTheLanguage_AndConverges()
     {
         var track = Sub(3, codec: nameof(SubtitleCodec.Pgs), trackName: "Trivia Track");
         const string template = "{language} - {codec}";
@@ -24,7 +24,7 @@ public class SpecialTrackTests
         track.Name = first;
         var second = track.ApplyTrackNameTemplate(template);
 
-        Assert.AreEqual("English - PGS (Trivia)", first);
+        Assert.AreEqual("English (Trivia) - PGS", first);
         Assert.AreEqual(first, second);
     }
 
@@ -35,7 +35,33 @@ public class SpecialTrackTests
 
         var name = track.ApplyTrackNameTemplate("{language} - {codec} {channels}");
 
-        Assert.AreEqual("English - AC-3 2.0 (Isolated Score)", name);
+        Assert.AreEqual("English (Isolated Score) - AC-3 2.0", name);
+    }
+
+    [TestMethod]
+    [DataRow("English", "Sing-Along", "English (Sing-Along) - PGS")]
+    [DataRow("French (Canada)", "Sing-Along", "French (Canada) (Sing-Along) - PGS")]
+    [DataRow("English", "English - PGS (Sing-Along)", "English (Sing-Along) - PGS")] // what 1.13.0 wrote
+    [DataRow("French (Canada)", "French (Canada) - PGS (Sing-Along)", "French (Canada) (Sing-Along) - PGS")]
+    [DataRow("English", "English (Trivia)", "English (Trivia) - PGS")]
+    public void Name_SpecialWordAfterTheLanguage(string language, string name, string expected)
+    {
+        const string template = "{language} {dub} - {codec}";
+        var track = Sub(3, language, nameof(SubtitleCodec.Pgs), trackName: name);
+
+        var first = track.ApplyTrackNameTemplate(template);
+        track.Name = first;
+
+        Assert.AreEqual(expected, first);
+        Assert.AreEqual(first, track.ApplyTrackNameTemplate(template), "stable on a rerun");
+    }
+
+    [TestMethod]
+    public void Name_TypedDescription_GoesAfterTheLanguage()
+    {
+        var track = Sub(3, codec: nameof(SubtitleCodec.Pgs), trackName: "English - PGS");
+
+        Assert.AreEqual("English (Trivia) - PGS", track.ApplyTrackNameTemplate("{language} - {codec}", description: "Trivia"));
     }
 
     [TestMethod]
