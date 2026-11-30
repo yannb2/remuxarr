@@ -1,0 +1,75 @@
+@* A file's global tags as a table, like the tracks next to it. Given Previous (a finished conversion's
+   "after" side), each tag says whether the conversion added, changed or removed it. *@
+@if (_rows.Count == 0)
+{
+    <p class="text-muted mb-0 small">No global tags.</p>
+}
+else
+{
+    <table class="table table-sm mb-0 mux-track-table">
+        <thead>
+        <tr>
+            <th style="width: 35%;">Tag</th>
+            <th>Value</th>
+        </tr>
+        </thead>
+        <tbody>
+        @foreach (var row in _rows)
+        {
+            <tr class="@(row.Change == TagChange.Removed ? "opacity-50" : null)">
+                <td class="small text-break">
+                    @if (row.Change == TagChange.Removed)
+                    {
+                        <span class="me-1"><RemovedMark ShowLabel="false"/></span>
+                    }
+                    @row.Name
+                </td>
+                <td class="small text-break">
+                    @switch (row.Change)
+                    {
+                        case TagChange.Removed:
+                            <span class="text-muted text-decoration-line-through me-1">@row.Before</span>
+                            <span class="text-danger">removed</span>
+                            break;
+                        case TagChange.Added:
+                            <span class="fw-semibold">@row.After</span>
+                            <span class="badge text-bg-success ms-1">added</span>
+                            break;
+                        case TagChange.Changed:
+                            <span class="fw-semibold">@row.After</span>
+                            <span class="badge text-bg-info ms-1">changed</span>
+                            <small class="text-muted d-block">
+                                <i class="bi bi-arrow-return-right me-1"></i>was @(string.IsNullOrEmpty(row.Before) ? "(empty)" : row.Before)
+                            </small>
+                            break;
+                        default:
+                            <span class="text-muted">@row.After</span>
+                            break;
+                    }
+                </td>
+            </tr>
+        }
+        </tbody>
+    </table>
+}
+
+@code {
+    /// <summary>The tags of the state this table shows.</summary>
+    [Parameter] [EditorRequired] public IReadOnlyList<FileTag> Tags { get; set; } = [];
+
+    /// <summary>Set to report what a finished conversion changed.</summary>
+    [Parameter] public IReadOnlyList<FileTag>? Previous { get; set; }
+
+    private List<TagRow> _rows = [];
+
+    protected override void OnParametersSet()
+    {
+        _rows = Previous == null
+            ? Tags.Select(t => new TagRow(t.Name, null, t.Value, TagChange.Same)).ToList()
+            : TagChanges.Compare(Previous, Tags);
+    }
+
+    /// <summary>How many tags a conversion added, changed or removed.</summary>
+    public static int CountChanges(IReadOnlyList<FileTag> before, IReadOnlyList<FileTag> after) =>
+        TagChanges.Compare(before, after).Count(r => r.Change != TagChange.Same);
+}

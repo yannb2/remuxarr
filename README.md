@@ -149,6 +149,9 @@ Below the tracks, always open:
   update" line for each. A tag or title typed by hand keeps the typed value. The title is also
   checked (empty, a release name, no year, no SxxEyy, an edition without an `EDITION` tag), as a
   warning only: Radarr and Sonarr write it on the next Rename. IDs, `SOURCE` and `EDITION` never change.
+- **Tags Before / Tags After** (1.12.1): a conversion's details page shows the file's global tags under
+  the tracks, before and after, like the tracks: each tag the conversion added, changed (with "was ...")
+  or removed is marked, and Tags After counts them. Any tag change shows, not only the ones above.
 
 The file title is at the top. There is one queue button, **Add to Queue** at the top of the page. Once
 anything in the table is changed (a track ticked or unticked, moved, renamed, a language or a flag, the
