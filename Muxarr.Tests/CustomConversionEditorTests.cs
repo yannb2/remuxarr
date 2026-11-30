@@ -247,6 +247,25 @@ public class CustomConversionEditorTests
         Assert.AreEqual("", editor.DescriptionOf(editor.Tracks.Single(t => t.Type == MediaTrackType.Audio)));
     }
 
+    [TestMethod]
+    public void Description_EmptyWhenTheNameOnlySaysCommentary()
+    {
+        var subs = Standardizing("English");
+        subs.TrackNameTemplate = "{language} - {codec}";
+        subs.TrackNameOverrides[TrackFlag.Commentary] = "{language} (Commentary) - {description} - {codec}";
+        var file = MakeFile("English", Video(0),
+            Sub(1, codec: nameof(SubtitleCodec.Pgs), commentary: true, trackName: "English (Commentary)"));
+        var profile = MakeProfile(subtitle: subs);
+        file.Profile = profile;
+        var editor = new CustomConversionEditor(file);
+        var track = editor.Tracks.Single(t => t.Type == MediaTrackType.Subtitles);
+
+        Assert.AreEqual("", editor.DescriptionOf(track));
+
+        editor.ApplyProfile(profile);
+        Assert.AreEqual("English (Commentary) - PGS", editor.Tracks.Single(t => t.Type == MediaTrackType.Subtitles).Name);
+    }
+
     // --- Chapters ---
 
     [TestMethod]

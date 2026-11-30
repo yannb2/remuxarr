@@ -358,7 +358,9 @@
                 wrote, so "Commentary by ..." text is kept across runs, or what was typed in the Description box
                 of a custom conversion. A commentary with no description gets "Commentary", unless the template
                 already says it. A template without <code>{description}</code> keeps a typed description in
-                brackets at the end.
+                brackets at the end. Text from a name (<code>{description}</code>, <code>{trackname}</code>,
+                <code>{originalname}</code>) that only repeats the language and flags the rest of the name already
+                says, like "English (Commentary)", is left out.
                 Leave empty to clear all track names.
             </small>
 

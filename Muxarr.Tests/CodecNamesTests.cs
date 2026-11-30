@@ -1,4 +1,5 @@
 using Muxarr.Core.Extensions;
+using Muxarr.Core.MkvToolNix;
 using Muxarr.Core.Models;
 using Muxarr.Data.Entities;
 using Muxarr.Data.Extensions;
@@ -253,6 +254,78 @@ public class CodecNamesTests
 
         Assert.AreEqual("Director and cast", track.TrackDescription(["{language} (Commentary) - {description} - {codec}"]));
         Assert.AreEqual("Some release tag", Sub(trackName: "Some release tag").TrackDescription(["{language} - {codec}"]));
+    }
+
+    private const string SubCommentaryTemplate = "{language} (Commentary) - {description} - {codec}";
+
+    [TestMethod]
+    [DataRow("English (Commentary)")]
+    [DataRow("Commentary")]
+    [DataRow("English Commentary")]
+    [DataRow("ENG - Commentary")]
+    [DataRow("[English] Commentaries")]
+    [DataRow("English (Commentary Subtitles)")]
+    public void Template_ANameThatOnlySaysCommentaryIsNotADescription(string name)
+    {
+        // Release groups name commentary subtitles "English (Commentary)": it said it twice.
+        var track = Sub(codec: nameof(SubtitleCodec.Pgs), commentary: true, trackName: name);
+
+        var first = track.ApplyTrackNameTemplate(SubCommentaryTemplate);
+        track.Name = first;
+
+        Assert.AreEqual("English (Commentary) - PGS", first);
+        Assert.AreEqual(first, track.ApplyTrackNameTemplate(SubCommentaryTemplate), "stable on a rerun");
+    }
+
+    [TestMethod]
+    public void Template_TrackNameAndOriginalNameDropTheRepeatToo()
+    {
+        var track = Sub(language: "French", codec: nameof(SubtitleCodec.Pgs), commentary: true, trackName: "French (Commentary)");
+        track.OriginalName = "Français (Commentaire)";
+
+        Assert.AreEqual("French (Commentary) - PGS",
+            track.ApplyTrackNameTemplate("{language} (Commentary) - {trackname} - {codec}"));
+        Assert.AreEqual("French (Commentary) - PGS",
+            track.ApplyTrackNameTemplate("{language} (Commentary) - {originalname} - {codec}"));
+    }
+
+    [TestMethod]
+    [DataRow("English (SDH)", "{language} (SDH) - {description} - {codec}", "English (SDH) - PGS")]
+    [DataRow("English CC", "{language} (SDH) - {trackname} - {codec}", "English (SDH) - PGS")]
+    [DataRow("English (Forced)", "{language} (Forced) - {trackname} - {codec}", "English (Forced) - PGS")]
+    [DataRow("Foreign Parts Only", "{language} (Forced) - {trackname} - {codec}", "English (Forced) - Foreign Parts Only - PGS")]
+    public void Template_SdhAndForcedNamesThatOnlyRepeatAreDropped(string name, string template, string expected)
+    {
+        var track = Sub(codec: nameof(SubtitleCodec.Pgs), hi: name.Contains("SDH") || name.Contains("CC"),
+            forced: template.Contains("Forced"), trackName: name);
+
+        Assert.AreEqual(expected, track.ApplyTrackNameTemplate(template));
+    }
+
+    [TestMethod]
+    public void Template_ARealDescriptionIsKept()
+    {
+        var sub = Sub(codec: nameof(SubtitleCodec.Pgs), commentary: true,
+            trackName: "Commentary with Director Chris Wedge");
+        Assert.AreEqual("English (Commentary) - Commentary with Director Chris Wedge - PGS",
+            sub.ApplyTrackNameTemplate(SubCommentaryTemplate));
+
+        var audio = Audio(codec: nameof(AudioCodec.Ac3), channels: 2, commentary: true, trackName: "English (Commentary)");
+        Assert.AreEqual("English - AC-3 2.0 (Commentary)", audio.ApplyTrackNameTemplate(CommentaryTemplate),
+            "the audio template does not say Commentary, so the word stays");
+
+        Assert.AreEqual("English", Sub(trackName: "English").ApplyTrackNameTemplate("{trackname}"),
+            "nothing else in the name: the name is all there is");
+    }
+
+    [TestMethod]
+    public void RedundantName_CountsTheLanguagesOtherNames()
+    {
+        Assert.IsTrue(RedundantName.AddsNothing("FRE (Commentaire)", "French (Commentary) - PGS", "French"));
+        Assert.IsTrue(RedundantName.AddsNothing("Français", "French - PGS", "French"));
+        Assert.IsFalse(RedundantName.AddsNothing("English", "French - PGS", "French"), "another language says something");
+        Assert.IsFalse(RedundantName.AddsNothing("Director and cast", "English (Commentary) - PGS", "English"));
+        Assert.IsFalse(RedundantName.AddsNothing("", "English - PGS", "English"));
     }
 
     // --- Quality scoring ---
