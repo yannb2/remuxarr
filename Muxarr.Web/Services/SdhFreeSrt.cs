@@ -2,6 +2,7 @@ using Arrkit.Processes;
 using Arrkit.Subtitles;
 using Muxarr.Core.Extensions;
 using Muxarr.Core.Language;
+using Muxarr.Core.MkvToolNix;
 using Muxarr.Core.Models;
 using Muxarr.Data.Entities;
 using Muxarr.Data.Extensions;
@@ -57,7 +58,7 @@ public static class SdhFreeSrt
         return candidates;
     }
 
-    // The subtitle tracks the plan keeps that are neither forced nor commentary.
+    // The subtitle tracks the plan keeps that are neither forced, commentary nor special.
     private static List<(TrackPlan Plan, TrackSnapshot Source, string Language, bool Sdh)> FullTracks(
         MediaFile file, ConversionPlan target)
     {
@@ -66,6 +67,8 @@ public static class SdhFreeSrt
             .Where(t => t.Type == MediaTrackType.Subtitles && source.ContainsKey(t.Index))
             .Select(t => (Plan: t, Source: source[t.Index]))
             .Where(x => !(x.Plan.IsForced ?? x.Source.IsForced) && !(x.Plan.IsCommentary ?? x.Source.IsCommentary))
+            // A trivia or sing-along track is no copy of the dialogue to check for SDH.
+            .Where(x => SpecialTrackWords.Label(x.Plan.Name) == null && !x.Source.IsSpecial())
             .Select(x => (x.Plan, x.Source,
                 Language: x.Plan.LanguageCode ?? x.Source.LanguageCode,
                 Sdh: x.Plan.IsHearingImpaired ?? x.Source.IsHearingImpaired))

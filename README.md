@@ -178,6 +178,14 @@ Below the tracks, always open:
   "mum") show under the track with the words found and a **Set French (Canada)** / **Set English (UK)**
   button. A hint only: nothing is set until you click. Canadian English subtitles mostly spell the British
   way. The word lists live in arrkit (SubtitleRegion), shared with Ripparr.
+- **Special tracks** (1.13.0): MKV has no flag for an isolated score, a music and effects mix, a sing-along,
+  karaoke, lyrics, trivia or pop-up track, so only the name says what it is. A track whose name (or the name it
+  arrived with) has one of these words keeps it through the naming templates, as `{description}` or in
+  brackets at the end ("English - PGS (Trivia)"). It is kept on top of a language's track limit, never becomes
+  the default track, doesn't count as its language being there, sorts with the commentary, and is left out of
+  the SDH check, the "Commentary or AD?" hint and the "few captions" hint. The word list is in
+  **Settings > Processing > Special tracks**, one kind per line, label first; the defaults live in arrkit
+  (SpecialTracks).
 
 The file title is at the top. There is one queue button, **Add to Queue** at the top of the page. Once
 anything in the table is changed (a track ticked or unticked, moved, renamed, a language or a flag, the

@@ -667,7 +667,7 @@ public static class MediaFileExtensions
                         MatchingPreferences(t.LanguageName, originalLanguage, s).Count > 0 ||
                         SameBaseLanguage(t.LanguageName, originalLanguage))
                     .ThenByDescending(t => !s.ExcludeCodecs || !s.ExcludedAudioCodecs.Contains(t.GetAudioCodec()))
-                    .ThenByDescending(t => !t.IsCommentary)
+                    .ThenByDescending(t => !t.IsCommentary && !t.IsSpecial())
                     .ThenByDescending(t => !IsImpaired(t))
                     .ThenByDescending(x => x.Index);
 
@@ -755,7 +755,8 @@ public static class MediaFileExtensions
             return 0;
         }
 
-        var kind = s.EffectiveKindOrder.IndexOf(track.GetSubtitleKind());
+        // A trivia or sing-along track goes where the commentary goes.
+        var kind = s.EffectiveKindOrder.IndexOf(track.IsSpecial() ? SubtitleKind.Commentary : track.GetSubtitleKind());
         var pictureSide = track.IsTextSubtitle() == s.TextBeforePictures ? 0 : 1;
         return kind * 2 + pictureSide;
     }
@@ -778,9 +779,9 @@ public static class MediaFileExtensions
     public static List<T> AddCompatibilityTracks<T>(List<T> tracks, List<T> allowed) where T : IMediaTrack
     {
         var result = allowed.ToList();
-        foreach (var main in allowed.Where(t => !t.IsCommentary && NeedsCompatibilityTrack.Contains(t.GetAudioCodec())))
+        foreach (var main in allowed.Where(t => !t.IsCommentary && !t.IsSpecial() && NeedsCompatibilityTrack.Contains(t.GetAudioCodec())))
         {
-            bool Partner(T t) => !t.IsCommentary && !IsImpaired(t)
+            bool Partner(T t) => !t.IsCommentary && !t.IsSpecial() && !IsImpaired(t)
                                  && SameBaseLanguage(t.LanguageName, main.LanguageName)
                                  && CompatibilityCodecs.Contains(t.GetAudioCodec());
 
@@ -820,7 +821,7 @@ public static class MediaFileExtensions
                 TrackSortKey.LanguagePriority => t => GetLanguagePriority(t.LanguageName, s, originalLanguage),
                 TrackSortKey.CodecOrder => t => CodecRank(t, s),
                 TrackSortKey.HearingImpairedLast => t => t.IsHearingImpaired ? 1 : 0,
-                TrackSortKey.CommentaryLast => t => t.IsCommentary ? 1 : 0,
+                TrackSortKey.CommentaryLast => t => t.IsCommentary || t.IsSpecial() ? 1 : 0,
                 TrackSortKey.BestQualityFirst => t => -(t.Type == MediaTrackType.Audio
                     ? TrackQualityScorer.ScoreAudio(t)
                     : TrackQualityScorer.ScoreSubtitle(t)),
@@ -914,15 +915,20 @@ public static class MediaFileExtensions
         // After language/flag/codec filtering, keep only the top N tracks by quality score.
         // Audio and subtitles score on different axes, so each uses its own strategy.
         // Ties go to the earlier track in the file.
+        // Special tracks (an isolated score, a trivia track) are not another copy of the language
+        // to choose between: they stay on top of the limit.
         if (pref.MaxTracks is > 0)
         {
             var isAudio = tracksInLanguage[0].Type == MediaTrackType.Audio;
-            filteredTracks = filteredTracks
+            var remaining = filteredTracks.ToList();
+            filteredTracks = remaining
+                .Where(t => !t.IsSpecial())
                 .OrderByDescending(t => isAudio
                     ? TrackQualityScorer.ScoreAudio(t, pref.QualityStrategy)
                     : TrackQualityScorer.ScoreSubtitle(t, pref.SubtitleStrategy))
                 .ThenBy(t => t.Index)
-                .Take(pref.MaxTracks.Value);
+                .Take(pref.MaxTracks.Value)
+                .Concat(remaining.Where(t => t.IsSpecial()));
         }
 
         return filteredTracks;
@@ -970,7 +976,7 @@ public static class MediaFileExtensions
     // them, in which case a language left with only those still wants its fallback.
     private static bool RepresentsLanguage(IMediaTrack track, TrackSettings s)
     {
-        return !track.IsCommentary
+        return !track.IsCommentary && !track.IsSpecial()
                && !(track.Type == MediaTrackType.Subtitles && track.IsForced)
                && !(s.RemoveImpaired && IsImpaired(track));
     }
@@ -1533,6 +1539,14 @@ public static class MediaFileExtensions
             text = "Commentary";
         }
 
+        // MKV has no flag for an isolated score or a trivia track: the name is all that says it,
+        // so the word stays, as {description} or in brackets at the end.
+        var special = track.SpecialLabel();
+        if (text.Length == 0 && special != null && UsesDescription(template))
+        {
+            text = special;
+        }
+
         var result = RenderTemplate(track, template, codecNames, dolbyVisionTemplate, text);
 
         // A template without {description} keeps a description it recognised (typed in the
@@ -1553,6 +1567,11 @@ public static class MediaFileExtensions
                 { Number: { } number, After: { } after } => RedundantName.WriteNumber(result, after, number),
                 _ => $"{result} ({note})",
             };
+        }
+
+        if (special != null && result.Length > 0 && SpecialTrackWords.Label(result) == null)
+        {
+            result = $"{result} ({special})";
         }
 
         return string.IsNullOrWhiteSpace(result) ? null : result;
@@ -2089,7 +2108,7 @@ public static class MediaFileExtensions
         var candidates = inLanguage.Where(t => !IsSupplementary(t)).ToList();
         if (candidates.Count == 0)
         {
-            candidates = inLanguage.Where(t => !t.IsCommentary && !t.IsDub).ToList();
+            candidates = inLanguage.Where(t => !t.IsCommentary && !t.IsDub && !t.IsSpecial()).ToList();
         }
 
         return candidates.Count == 0 ? null : OrderByRules(candidates, settings, originalLanguage)[0];
@@ -2102,7 +2121,7 @@ public static class MediaFileExtensions
     // that should be the actual default.
     private static bool IsSupplementary(IMediaTrack track)
     {
-        return track.IsCommentary || IsImpaired(track) || track.IsDub || track.IsForced;
+        return track.IsCommentary || IsImpaired(track) || track.IsDub || track.IsForced || track.IsSpecial();
     }
 
     // The two "Remove SDH / Accessibility" covers: SDH captions and audio description.

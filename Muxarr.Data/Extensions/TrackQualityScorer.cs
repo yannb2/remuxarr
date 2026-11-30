@@ -45,7 +45,8 @@ public static class TrackQualityScorer
         for (var i = 0; i < audio.Count; i++)
         {
             var track = audio[i];
-            if (IsLossless(track) || track.AudioChannels is < 1 or > 2 || track.IsCommentary || track.IsVisualImpaired)
+            if (IsLossless(track) || track.AudioChannels is < 1 or > 2 || track.IsCommentary || track.IsVisualImpaired
+                || track.IsSpecial())
             {
                 continue;
             }
@@ -125,7 +126,7 @@ public static class TrackQualityScorer
 
     private static int AudioContentTier(IMediaTrack track)
     {
-        if (track.IsCommentary)
+        if (track.IsCommentary || track.IsSpecial())
         {
             return CommentaryContent;
         }
@@ -145,7 +146,7 @@ public static class TrackQualityScorer
     /// </summary>
     private static int SubtitleTypeTier(IMediaTrack track)
     {
-        if (track.IsCommentary)
+        if (track.IsCommentary || track.IsSpecial())
         {
             return 0;
         }

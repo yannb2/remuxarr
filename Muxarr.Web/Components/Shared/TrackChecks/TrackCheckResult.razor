@@ -25,7 +25,7 @@
             @DropButton
         </div>
     }
-    else if (!Track.IsForced && tagged < TrackCheckSession.FewCaptions && Session.File.Snapshot.DurationMs > 20 * 60_000)
+    else if (FewCaptions(Session, Track, tagged))
     {
         <div class="d-flex align-items-center flex-wrap gap-1 small">
             <span class="badge text-bg-warning" title="@(state.Whole ? "Counted by the whole-track check." : "From the statistics tags the file's muxer wrote.")">Only @(state.Whole ? "" : "~")@tagged captions</span>
@@ -74,17 +74,26 @@
 {
     <div class="small mt-1">
         <div class="d-flex align-items-center flex-wrap gap-1">
-            @if (guess.Sdh)
+            @if (Track.SpecialLabel() is { } special)
             {
-                <span class="badge text-bg-warning">Looks like SDH</span>
+                <span class="badge text-bg-info" data-testid="special-track"
+                      title="MKV has no flag for this kind of track; its name says what it is (Settings > Processing > Special tracks)">@special track</span>
+                <span class="text-muted">Its words are not dialogue, so the SDH and commentary reading does not apply.</span>
             }
-            @if (guess.Commentary)
+            else
             {
-                <span class="badge text-bg-warning">Looks like commentary</span>
-            }
-            @if (!guess.Sdh && !guess.Commentary)
-            {
-                <span class="badge text-bg-success">Looks like plain subtitles</span>
+                @if (guess.Sdh)
+                {
+                    <span class="badge text-bg-warning">Looks like SDH</span>
+                }
+                @if (guess.Commentary)
+                {
+                    <span class="badge text-bg-warning">Looks like commentary</span>
+                }
+                @if (!guess.Sdh && !guess.Commentary)
+                {
+                    <span class="badge text-bg-success">Looks like plain subtitles</span>
+                }
             }
             <span class="text-muted">
                 @if (state.Whole && state.Captions is { } count)
@@ -184,7 +193,7 @@
 
     /// <summary>The hint stays until the track is marked as one or the other.</summary>
     public static bool ShowUnsure(TrackCheckSession session, TrackSnapshot track) =>
-        session.Unsure.Contains(track.Index) && !track.IsCommentary && !track.IsVisualImpaired;
+        session.Unsure.Contains(track.Index) && !track.IsCommentary && !track.IsVisualImpaired && !track.IsSpecial();
 
     /// <summary>Whether the row under the track has anything to show.</summary>
     public static bool HasAnything(TrackCheckSession session, TrackSnapshot track) =>
@@ -193,7 +202,12 @@
     /// <summary>The statistics tags say the subtitle track is empty or has only a few captions.</summary>
     public static bool TagHint(TrackCheckSession session, TrackSnapshot track) =>
         !session.StateOf(track.Index).Empty && Count(session, track) is { } tagged
-        && (tagged == 0 || (!track.IsForced && tagged < TrackCheckSession.FewCaptions && session.File.Snapshot.DurationMs > 20 * 60_000));
+        && (tagged == 0 || FewCaptions(session, track, tagged));
+
+    // A sing-along or lyrics track has only the songs: few captions is what it should have.
+    private static bool FewCaptions(TrackCheckSession session, TrackSnapshot track, long tagged) =>
+        !track.IsForced && !track.IsSpecial() && tagged < TrackCheckSession.FewCaptions
+        && session.File.Snapshot.DurationMs > 20 * 60_000;
 
     /// <summary>The captions in a subtitle track: counted by the whole-track check, else from the statistics tags.</summary>
     private static long? Count(TrackCheckSession session, TrackSnapshot track)
