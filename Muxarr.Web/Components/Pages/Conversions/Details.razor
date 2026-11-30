@@ -209,6 +209,47 @@
             </div>
         </div>
 
+        <!-- Global tags, before and after, like the tracks -->
+        @if (Conversion.BeforeSnapshot is { GlobalTags.Count: > 0 } || Conversion.AfterSnapshot is { GlobalTags.Count: > 0 })
+        {
+            <div class="col-md-6">
+                <div class="border rounded p-4">
+                    <div class="d-flex align-items-center mb-3">
+                        <i class="bi bi-tags text-primary me-2"></i>
+                        <h5 class="mb-0">Tags Before</h5>
+                    </div>
+                    <div class="table-responsive">
+                        <GlobalTagDetailTable Tags="Conversion.BeforeSnapshot?.GlobalTags ?? []"/>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-6">
+                <div class="border rounded p-4">
+                    <div class="d-flex align-items-center mb-3">
+                        <i class="bi bi-tags-fill text-primary me-2"></i>
+                        <h5 class="mb-0">Tags After</h5>
+                        @if (Conversion.AfterSnapshot != null && Conversion.BeforeSnapshot != null
+                             && GlobalTagDetailTable.CountChanges(Conversion.BeforeSnapshot.GlobalTags, Conversion.AfterSnapshot.GlobalTags) is var changed and > 0)
+                        {
+                            <span class="badge text-bg-info ms-2">@changed changed</span>
+                        }
+                    </div>
+                    @if (Conversion.AfterSnapshot != null)
+                    {
+                        <div class="table-responsive">
+                            <GlobalTagDetailTable Tags="Conversion.AfterSnapshot.GlobalTags"
+                                                  Previous="Conversion.BeforeSnapshot?.GlobalTags"/>
+                        </div>
+                    }
+                    else
+                    {
+                        <p class="text-muted mb-0">No tag data available.</p>
+                    }
+                </div>
+            </div>
+        }
+
         <!-- Conversion Log -->
         <div class="col-md-12">
             <div class="border rounded p-4">
