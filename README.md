@@ -168,6 +168,10 @@ Below the tracks, always open:
   fr-FR or fr-CA language tag. A variant's own words count as its language in a name: "French (Canadian)
   (Commentary #1)" on a French (Canada) track becomes "French (Canada) (Commentary #1) - PGS" instead of
   keeping "French (Canadian)" after the template's language, and a name an earlier run nested comes apart.
+- **English (US), (UK), (Canada), (Australia)** (1.12.6): from the track name only ("English (British)",
+  "American English", "Canadian" on an English track). They have no language tag of their own: the file keeps
+  `eng`, and an `en-US` or `en-GB` tag still reads as plain English, because many WEB releases tag every
+  English track en-US. Pick one in the custom conversion and the name carries it, as on MP4.
 
 The file title is at the top. There is one queue button, **Add to Queue** at the top of the page. Once
 anything in the table is changed (a track ticked or unticked, moved, renamed, a language or a flag, the

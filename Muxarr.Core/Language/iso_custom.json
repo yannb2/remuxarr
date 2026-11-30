@@ -11,6 +11,10 @@
   { "threeLetterCodes": ["spa"], "twoLetterCode": "es-mx", "ietf": "es-419", "base": "Spanish", "name": "Spanish (Latin America)", "nativeName": "Español (Latinoamérica)" },
   { "threeLetterCodes": [], "twoLetterCode": "es-es", "ietf": "es-ES", "base": "Spanish", "name": "Spanish (Spain)", "nativeName": "Español (España)" },
   { "threeLetterCodes": [], "twoLetterCode": "nl-be", "ietf": "nl-BE", "base": "Dutch", "name": "Flemish", "nativeName": "Vlaams" },
+  { "threeLetterCodes": [], "twoLetterCode": "", "base": "English", "name": "English (US)", "nativeName": "English (US)" },
+  { "threeLetterCodes": [], "twoLetterCode": "", "base": "English", "name": "English (UK)", "nativeName": "English (UK)" },
+  { "threeLetterCodes": [], "twoLetterCode": "", "base": "English", "name": "English (Canada)", "nativeName": "English (Canada)" },
+  { "threeLetterCodes": [], "twoLetterCode": "", "base": "English", "name": "English (Australia)", "nativeName": "English (Australia)" },
   { "threeLetterCodes": ["cmn"], "base": "Chinese", "name": "Mandarin Chinese", "nativeName": "普通话" },
   { "threeLetterCodes": ["yue"], "base": "Chinese", "name": "Cantonese", "nativeName": "廣東話" }
 ]

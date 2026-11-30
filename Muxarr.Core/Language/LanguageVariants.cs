@@ -47,7 +47,12 @@ public static class LanguageVariants
             ["Simplified"]),
         new("Cantonese", "Cantonese", ["Cantonese", "廣東話", "广东话", "粵語", "粤语"], ["Yue"]),
         new("Mandarin Chinese", "Mandarin", ["Mandarin", "普通話", "普通话", "國語", "国语"], []),
-        new("Flemish", "Vlaams", ["Vlaams", "Flemish"], [])
+        new("Flemish", "Vlaams", ["Vlaams", "Flemish"], []),
+        // English variants come from the name only (no tag of their own, see IsoLanguage.NameOnly).
+        new("English (US)", null, ["American English", "US English"], ["American", "US", "USA"]),
+        new("English (UK)", null, ["British English", "UK English"], ["British", "UK"]),
+        new("English (Canada)", null, ["Canadian English"], ["Canadian", "Canada"]),
+        new("English (Australia)", null, ["Australian English"], ["Australian", "Australia"])
     ];
 
     /// <summary>
