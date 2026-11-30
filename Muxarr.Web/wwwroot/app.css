@@ -737,3 +737,18 @@
 .blazored-toast-container .blazored-toast-warning .blazored-toast-close-icon {
     filter: none;
 }
+
+/* Loader overlay: the theme's own background, see-through (white only in light mode), faded in after
+   a short wait so a quick reload of a table does not flash. */
+.mux-loader-overlay {
+    background: rgba(var(--bs-body-bg-rgb), 0.7);
+    z-index: 1000;
+    opacity: 0;
+    animation: mux-loader-in 0.15s ease-out 0.3s forwards;
+}
+
+@keyframes mux-loader-in {
+    to {
+        opacity: 1;
+    }
+}

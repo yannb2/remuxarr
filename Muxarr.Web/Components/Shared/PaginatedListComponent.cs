@@ -64,7 +64,12 @@ public abstract class PaginatedListComponentBase : AuthStateComponent
         await UpdateList();
     }
 
-    protected virtual async Task UpdateList()
+    /// <summary>
+    /// Runs the query again. <paramref name="quiet"/> keeps the table as it is while it runs, with no loading
+    /// overlay: for refreshes nobody asked for, like the Library's every few seconds during a scan, where the
+    /// overlay flashed over the table each time.
+    /// </summary>
+    protected virtual async Task UpdateList(bool quiet = false)
     {
         // A changed filter starts a new result set, where the old page number
         // may point past the end.
@@ -74,8 +79,11 @@ public abstract class PaginatedListComponentBase : AuthStateComponent
             Page = 1;
         }
 
-        IsLoading = true;
-        await InvokeStateHasChanged();
+        IsLoading = !quiet;
+        if (!quiet)
+        {
+            await InvokeStateHasChanged();
+        }
 
         try
         {
