@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using Muxarr.Core.Language;
 using Muxarr.Core.MkvToolNix;
 using Muxarr.Core.Models;
 using Muxarr.Core.Utilities;
@@ -193,7 +194,11 @@ public static class TrackNameBackups
     /// <summary>
     /// Pairs each current track with the original it came from, by index. Tracks
     /// may have been dropped, reordered, relabelled or flagged since, so the
-    /// match loosens in passes and takes originals in their source order.
+    /// match loosens in passes and takes originals in their source order. Every
+    /// pass but the last keeps the language: a remux that writes fr-CA for a "fre"
+    /// track still finds its French original, never the Czech one before it. A track
+    /// whose language changed by hand only pairs up when one original is left that
+    /// could be it; no guess is better than another track's name.
     /// </summary>
     public static Dictionary<int, OriginalTrack> MatchTracks(IEnumerable<IMediaTrack> current,
         IReadOnlyList<OriginalTrack>? originals)
@@ -207,16 +212,23 @@ public static class TrackNameBackups
         var tracks = current.OrderBy(t => t.Index).ToList();
         var used = new HashSet<OriginalTrack>(ReferenceEqualityComparer.Instance);
 
+        static bool Kind(IMediaTrack t, OriginalTrack o) =>
+            t.Type == o.Type && t.Codec == o.Codec && t.AudioChannels == o.AudioChannels;
+
+        static bool Flags(IMediaTrack t, OriginalTrack o) =>
+            t.IsForced == o.IsForced && t.IsCommentary == o.IsCommentary;
+
         Func<IMediaTrack, OriginalTrack, bool>[] passes =
         [
-            (t, o) => t.Type == o.Type && t.Codec == o.Codec && t.AudioChannels == o.AudioChannels
-                      && string.Equals(t.LanguageCode, o.LanguageCode, StringComparison.OrdinalIgnoreCase)
-                      && t.IsForced == o.IsForced && t.IsHearingImpaired == o.IsHearingImpaired
-                      && t.IsCommentary == o.IsCommentary,
-            // Language resolved from "und", SDH read off the name.
-            (t, o) => t.Type == o.Type && t.Codec == o.Codec && t.AudioChannels == o.AudioChannels
-                      && t.IsForced == o.IsForced && t.IsCommentary == o.IsCommentary,
-            (t, o) => t.Type == o.Type && t.Codec == o.Codec && t.AudioChannels == o.AudioChannels
+            (t, o) => Kind(t, o) && Flags(t, o) && t.IsHearingImpaired == o.IsHearingImpaired
+                      && string.Equals(t.LanguageCode, o.LanguageCode, StringComparison.OrdinalIgnoreCase),
+            // The same language under another code: fr-CA written for a "fre" track named "Canadian".
+            (t, o) => Kind(t, o) && Flags(t, o) && t.IsHearingImpaired == o.IsHearingImpaired && SameVariant(t, o),
+            (t, o) => Kind(t, o) && Flags(t, o) && t.IsHearingImpaired == o.IsHearingImpaired && SameBase(t, o),
+            // SDH read off the name or set from a check since.
+            (t, o) => Kind(t, o) && Flags(t, o) && SameBase(t, o),
+            // Language resolved from "und".
+            (t, o) => Kind(t, o) && Flags(t, o) && Undetermined(o),
         ];
 
         foreach (var pass in passes)
@@ -232,7 +244,53 @@ public static class TrackNameBackups
             }
         }
 
+        // A language set by hand: only when one original of that kind is left and one track wants it.
+        foreach (var track in tracks.Where(t => !result.ContainsKey(t.Index)))
+        {
+            var left = originals.Where(o => !used.Contains(o) && Kind(track, o)).ToList();
+            var rivals = tracks.Count(t => !result.ContainsKey(t.Index) && t.Type == track.Type
+                                           && t.Codec == track.Codec && t.AudioChannels == track.AudioChannels);
+            if (left.Count == 1 && rivals == 1)
+            {
+                result[track.Index] = left[0];
+                used.Add(left[0]);
+            }
+        }
+
         return result;
+    }
+
+    // The original's language as its name told it: "French (Parisian)" on a "fre" track is French (France).
+    private static bool SameVariant(IMediaTrack track, OriginalTrack original)
+    {
+        var before = IsoLanguage.Find(string.IsNullOrEmpty(original.LanguageName) ? original.LanguageCode : original.LanguageName);
+        before = LanguageVariants.Detect(original.Name, before) ?? before;
+        return before != IsoLanguage.Unknown && before.Equals(IsoLanguage.Find(track.LanguageName));
+    }
+
+    private static bool SameBase(IMediaTrack track, OriginalTrack original)
+    {
+        var current = IsoLanguage.Find(track.LanguageName);
+        var before = IsoLanguage.Find(original.LanguageName);
+        if (current == IsoLanguage.Unknown)
+        {
+            current = IsoLanguage.Find(track.LanguageCode);
+        }
+
+        if (before == IsoLanguage.Unknown)
+        {
+            before = IsoLanguage.Find(original.LanguageCode);
+        }
+
+        return current != IsoLanguage.Unknown && current.Base.Equals(before.Base);
+    }
+
+    private static bool Undetermined(OriginalTrack original)
+    {
+        var language = IsoLanguage.Find(string.IsNullOrEmpty(original.LanguageName) ? original.LanguageCode : original.LanguageName);
+        return language == IsoLanguage.Unknown || language.Name == IsoLanguage.UndeterminedName
+               || string.IsNullOrEmpty(original.LanguageCode)
+               || string.Equals(original.LanguageCode, "und", StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>Sets <see cref="TrackSnapshot.OriginalName"/> on copies of the file's tracks.</summary>
