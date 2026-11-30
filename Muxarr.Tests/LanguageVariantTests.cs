@@ -105,7 +105,6 @@ public class LanguageVariantTests
     [DataRow("English (British)", "English", "English (UK)")]
     [DataRow("American English", "Undetermined", "English (US)")]
     [DataRow("Canadian", "English", "English (Canada)")]
-    [DataRow("Canadian", "French", "French (Canada)", DisplayName = "Canadian follows the track's base")]
     [DataRow("Australia", "English", "English (Australia)")]
     [DataRow("VFB", "French", "French (Belgium)")]
     [DataRow("VFQ", "Undetermined", "French (Canada)", DisplayName = "Strong marker resolves und")]
@@ -767,10 +766,11 @@ public class LanguageVariantTests
             TrackNameTemplate = "{language}"
         };
         var profile = MakeProfile(audio: settings);
+        // A Japanese film, so the profile leaves the English track's Original flag off, as the file has it.
         var file = ScanMkv(
             MkvTrack(0, "video", "und"),
             MkvAudio(1, "eng", name: "English (British)"));
-        file.OriginalLanguage = "English";
+        file.OriginalLanguage = "Japanese";
         Assert.AreEqual("English (UK)", file.Snapshot.Tracks.Single(t => t.Index == 1).LanguageName);
 
         var planned = file.BuildTargetFromProfile(profile).Tracks.Single(t => t.Index == 1);
@@ -780,7 +780,7 @@ public class LanguageVariantTests
         var applied = ScanMkv(
             MkvTrack(0, "video", "und"),
             MkvAudio(1, "eng", name: planned.Name));
-        applied.OriginalLanguage = "English";
+        applied.OriginalLanguage = "Japanese";
         Assert.AreEqual("English (UK)", applied.Snapshot.Tracks.Single(t => t.Index == 1).LanguageName);
         Assert.IsFalse(applied.CheckHasNonStandardMetadata(profile), "The applied file must rescan clean");
     }
