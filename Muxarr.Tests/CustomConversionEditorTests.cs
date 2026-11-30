@@ -266,6 +266,28 @@ public class CustomConversionEditorTests
         Assert.AreEqual("English (Commentary) - PGS", editor.Tracks.Single(t => t.Type == MediaTrackType.Subtitles).Name);
     }
 
+    [TestMethod]
+    public void Description_ShowsTheNoteANameKeepsAndHidesACommentaryNumber()
+    {
+        var subs = Standardizing("English");
+        subs.TrackNameTemplate = "{language} - {codec}";
+        subs.TrackNameOverrides[TrackFlag.Commentary] = "{language} (Commentary) - {description} - {codec}";
+        var file = MakeFile("English", Video(0),
+            Sub(1, codec: nameof(SubtitleCodec.Pgs), trackName: "English (Trivia)"),
+            Sub(2, codec: nameof(SubtitleCodec.Pgs), commentary: true, trackName: "English (Commentary #2)"));
+        var profile = MakeProfile(subtitle: subs);
+        file.Profile = profile;
+        var editor = new CustomConversionEditor(file);
+        var subtitles = editor.Tracks.Where(t => t.Type == MediaTrackType.Subtitles).ToList();
+
+        Assert.AreEqual("Trivia", editor.DescriptionOf(subtitles[0]));
+        Assert.AreEqual("", editor.DescriptionOf(subtitles[1]));
+
+        editor.ApplyProfile(profile);
+        CollectionAssert.AreEquivalent(new[] { "English - PGS (Trivia)", "English (Commentary #2) - PGS" },
+            editor.Tracks.Where(t => t.Type == MediaTrackType.Subtitles).Select(t => t.Name).ToArray());
+    }
+
     // --- Chapters ---
 
     [TestMethod]

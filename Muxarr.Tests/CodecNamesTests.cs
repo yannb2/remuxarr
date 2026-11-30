@@ -256,6 +256,7 @@ public class CodecNamesTests
         Assert.AreEqual("Some release tag", Sub(trackName: "Some release tag").TrackDescription(["{language} - {codec}"]));
     }
 
+    private const string SubTemplate = "{language} {dub} - {codec}";
     private const string SubCommentaryTemplate = "{language} (Commentary) - {description} - {codec}";
 
     [TestMethod]
@@ -316,6 +317,91 @@ public class CodecNamesTests
 
         Assert.AreEqual("English", Sub(trackName: "English").ApplyTrackNameTemplate("{trackname}"),
             "nothing else in the name: the name is all there is");
+    }
+
+    [TestMethod]
+    [DataRow("English", "English (Commentary #1)", "English (Commentary #1) - PGS")]
+    [DataRow("English", "English (Commentary #2)", "English (Commentary #2) - PGS")]
+    [DataRow("English", "Commentary 2", "English (Commentary #2) - PGS")]
+    [DataRow("French", "French (Commentary #2)", "French (Commentary #2) - PGS")]
+    [DataRow("French", "Français (Commentaire #1)", "French (Commentary #1) - PGS")]
+    public void Template_ANumberedCommentaryKeepsItsNumberOnce(string language, string name, string expected)
+    {
+        // Release groups number commentaries: "English (Commentary #1)", "(Commentary #2)".
+        foreach (var template in new[]
+                 {
+                     SubCommentaryTemplate, "{language} (Commentary) - {trackname} - {codec}",
+                     "{language} (Commentary) - {originalname} - {codec}",
+                 })
+        {
+            var track = Sub(language: language, codec: nameof(SubtitleCodec.Pgs), commentary: true, trackName: name);
+            track.OriginalName = name;
+
+            var first = track.ApplyTrackNameTemplate(template);
+            track.Name = first;
+
+            Assert.AreEqual(expected, first, template);
+            Assert.AreEqual(first, track.ApplyTrackNameTemplate(template), $"stable on a rerun: {template}");
+        }
+    }
+
+    [TestMethod]
+    public void Template_ANumberedAudioCommentaryStaysInBrackets()
+    {
+        // The audio template does not say Commentary, so there is nothing to number.
+        var audio = Audio(codec: nameof(AudioCodec.Ac3), channels: 2, commentary: true, trackName: "Commentary #2");
+        Assert.AreEqual("English - AC-3 2.0 (Commentary #2)", audio.ApplyTrackNameTemplate(CommentaryTemplate));
+
+        // A number in the codec part does not swallow the commentary's own.
+        var says = Audio(codec: nameof(AudioCodec.Ac3), channels: 2, commentary: true, trackName: "English (Commentary #2)");
+        Assert.AreEqual("English (Commentary #2) - AC-3 2.0",
+            says.ApplyTrackNameTemplate("{language} (Commentary) - {codec} {channels} - {description}"));
+    }
+
+    [TestMethod]
+    [DataRow("English (Trivia)", "English - PGS (Trivia)")]
+    [DataRow("English [Trivia track]", "English - PGS (Trivia track)")]
+    [DataRow("Eng (Trivia)", "English - PGS (Trivia)")]
+    [DataRow("English", "English - PGS")]
+    [DataRow("English (Subtitles)", "English - PGS")]
+    [DataRow("Trivia", "English - PGS")]
+    [DataRow("Some release (2019)", "English - PGS")]
+    public void Template_ALanguageNoteIsKept(string name, string expected)
+    {
+        // "English (Trivia)" with no flag: the plain template dropped "Trivia".
+        var track = Sub(codec: nameof(SubtitleCodec.Pgs), trackName: name);
+
+        var first = track.ApplyTrackNameTemplate(SubTemplate);
+        track.Name = first;
+
+        Assert.AreEqual(expected, first);
+        Assert.AreEqual(first, track.ApplyTrackNameTemplate(SubTemplate), "stable on a rerun");
+    }
+
+    [TestMethod]
+    public void Template_ALanguageNoteTheOverrideSaysIsNotRepeated()
+    {
+        var sdh = Sub(codec: nameof(SubtitleCodec.Pgs), hi: true, trackName: "English (SDH)");
+        Assert.AreEqual("English (SDH) - PGS", sdh.ApplyTrackNameTemplate("{language} (SDH) - {codec}"));
+
+        var second = Sub(codec: nameof(SubtitleCodec.Pgs), hi: true, trackName: "English (SDH #2)");
+        Assert.AreEqual("English (SDH #2) - PGS", second.ApplyTrackNameTemplate("{language} (SDH) - {codec}"));
+    }
+
+    [TestMethod]
+    public void RedundantName_FindsANumberOnAFlagWord()
+    {
+        var check = RedundantName.Check("English (Commentary #2)", "English (Commentary) - PGS", "English");
+        Assert.IsFalse(check.Redundant);
+        Assert.AreEqual("2", check.Number);
+        Assert.AreEqual("Commentary", check.After);
+        Assert.AreEqual("English (Commentary #2) - PGS", RedundantName.WriteNumber("English (Commentary) - PGS", "Commentary", "2"));
+        Assert.AreEqual("English (Commentary #2) - PGS", RedundantName.WriteNumber("English (Commentary #2) - PGS", "Commentary", "3"),
+            "a number already there stays");
+
+        Assert.IsNull(RedundantName.Check("English 2", "English - AC-3 2.0", "English").Number, "no flag word, no number");
+        Assert.AreEqual("Trivia", RedundantName.LanguageNote("English (Trivia)", "English"));
+        Assert.IsNull(RedundantName.LanguageNote("Director (Trivia)", "English"));
     }
 
     [TestMethod]
