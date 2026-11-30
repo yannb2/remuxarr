@@ -832,7 +832,8 @@
                 await LoadCategories(context);
             }
 
-            await UpdateList();
+            // While the scan runs this comes every few seconds: refresh the rows in place, no overlay.
+            await UpdateList(quiet: isScanning);
             StateHasChanged();
         });
     }

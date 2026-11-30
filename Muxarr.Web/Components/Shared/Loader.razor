@@ -1,8 +1,9 @@
 ﻿<div class="position-relative">
     @if (IsLoading)
     {
-        <div class="position-absolute w-100 h-100 d-flex justify-content-center align-items-center"
-             style="background: rgba(255, 255, 255, 0.7); z-index: 1000;">
+        @* The page's own background, see-through, so dark mode does not flash white; it fades in after a
+           moment, so a quick load shows nothing at all. *@
+        <div class="position-absolute w-100 h-100 d-flex justify-content-center align-items-center mux-loader-overlay">
             <div class="d-flex flex-column align-items-center">
                 <div class="spinner-border text-primary" role="status">
                     <span class="visually-hidden">Loading...</span>
