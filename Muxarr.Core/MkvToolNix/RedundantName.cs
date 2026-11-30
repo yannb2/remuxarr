@@ -169,8 +169,10 @@ public static class RedundantName
     private static HashSet<string> Aliases(string? language)
     {
         var iso = IsoLanguage.Find(language);
+        // A regional variant's own words count too: "French (Canadian)" says French (Canada).
         return new[] { language, iso.Name, iso.NativeName, iso.TwoLetterCode }
             .Concat(iso.ThreeLetterCodes)
+            .Concat(LanguageVariants.Markers(iso))
             .Where(a => !string.IsNullOrWhiteSpace(a))
             .SelectMany(a => Words(a!))
             .ToHashSet(StringComparer.OrdinalIgnoreCase);

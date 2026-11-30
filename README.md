@@ -163,6 +163,11 @@ Below the tracks, always open:
   audio track's language moves the flag with it. Before, a run from an edited table wrote the file's old flag
   back, so a remuxed file stayed under Metadata issues. Matroska audio rows have an **Original** toggle
   (circle-check) next to AD. Rows with an issue get an amber edge and a faint tint instead of a yellow fill.
+- **Canadian and Parisian** (1.12.5): "Parisian" (and "Parisien", or "France" on a French track) in a
+  name marks the track French (France), as "Canadian" already marks French (Canada), so the file gets the
+  fr-FR or fr-CA language tag. A variant's own words count as its language in a name: "French (Canadian)
+  (Commentary #1)" on a French (Canada) track becomes "French (Canada) (Commentary #1) - PGS" instead of
+  keeping "French (Canadian)" after the template's language, and a name an earlier run nested comes apart.
 
 The file title is at the top. There is one queue button, **Add to Queue** at the top of the page. Once
 anything in the table is changed (a track ticked or unticked, moved, renamed, a language or a flag, the
