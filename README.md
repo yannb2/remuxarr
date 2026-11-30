@@ -178,6 +178,10 @@ Below the tracks, always open:
   "mum") show under the track with the words found and a **Set French (Canada)** / **Set English (UK)**
   button. A hint only: nothing is set until you click. Canadian English subtitles mostly spell the British
   way. The word lists live in arrkit (SubtitleRegion), shared with Ripparr.
+- **Original names after a second remux** (1.12.8): the saved original names now pair up by language
+  first. A track the first remux tagged fr-CA or fr-FR finds its "French (Canadian)" or "French (Parisian)"
+  original instead of the Czech or Danish track that came before it in the source. A track whose language
+  you changed by hand only gets a name when one original of its kind is left; otherwise it shows none.
 - **Special tracks** (1.13.0): MKV has no flag for an isolated score, a music and effects mix, a sing-along,
   karaoke, lyrics, trivia or pop-up track, so only the name says what it is. A track whose name (or the name it
   arrived with) has one of these words keeps it through the naming templates, as `{description}` or in
