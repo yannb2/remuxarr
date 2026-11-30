@@ -47,10 +47,19 @@ public class IsoLanguage(
 
     /// <summary>
     /// The code written to files: the BCP 47 tag for variants, the ISO 639-2 code
-    /// otherwise. Never a scene alias like "pob" — those are read-only.
+    /// otherwise. Never a scene alias like "pob" — those are read-only. A variant with
+    /// no tag of its own (English (UK)) writes its base's code and lives in the track name.
     /// </summary>
     [JsonIgnore]
-    public string? WriteCode => IetfTag ?? ThreeLetterCode;
+    public string? WriteCode => IetfTag ?? ThreeLetterCode ?? (IsVariant ? Base.WriteCode : null);
+
+    /// <summary>
+    /// A variant only a track name can say: it has no language tag of its own, so an
+    /// en-GB or en-US tag on a file still reads as the base language. English (UK), (US),
+    /// (Canada) and (Australia): many WEB releases tag every English track en-US.
+    /// </summary>
+    [JsonIgnore]
+    public bool NameOnly => IsVariant && IetfTag == null && ThreeLetterCodes.Count == 0;
 
     /// <summary>
     /// Whether this language, as a profile entry, keeps a track tagged <paramref name="other"/>.

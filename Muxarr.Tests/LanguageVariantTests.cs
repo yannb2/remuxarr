@@ -47,6 +47,7 @@ public class LanguageVariantTests
     [DataRow("Spanish (Latin America)", "es-419")]
     [DataRow("French", "fre")]
     [DataRow("Cantonese", "yue")]
+    [DataRow("English (UK)", "eng", DisplayName = "A name-only variant writes its base code")]
     public void WriteCode_IsAlwaysAWritableTag(string name, string expected)
     {
         Assert.AreEqual(expected, IsoLanguage.Find(name).WriteCode);
@@ -101,6 +102,10 @@ public class LanguageVariantTests
     [DataRow("Parisian", "Undetermined", "French (France)", DisplayName = "Parisian resolves und")]
     [DataRow("France", "French", "French (France)")]
     [DataRow("France", "Undetermined", null, DisplayName = "France alone needs a French base")]
+    [DataRow("English (British)", "English", "English (UK)")]
+    [DataRow("American English", "Undetermined", "English (US)")]
+    [DataRow("Canadian", "English", "English (Canada)")]
+    [DataRow("Australia", "English", "English (Australia)")]
     [DataRow("VFB", "French", "French (Belgium)")]
     [DataRow("VFQ", "Undetermined", "French (Canada)", DisplayName = "Strong marker resolves und")]
     [DataRow("VF", "Undetermined", "French", DisplayName = "Regionless dub marker resolves und to base")]
@@ -153,6 +158,8 @@ public class LanguageVariantTests
     [DataRow("fre", "fr", "fre", DisplayName = "Redundant base tag keeps the legacy code")]
     [DataRow("fra", "fr", "fra", DisplayName = "Terminological code survives too")]
     [DataRow("fre", "fr-CA", "fr-CA", DisplayName = "Regional tag wins")]
+    [DataRow("eng", "en-US", "eng", DisplayName = "en-US is plain English: English variants come from the name")]
+    [DataRow("eng", "en-GB", "eng")]
     [DataRow("fre", "nl", "nl", DisplayName = "Disagreement: IETF is authoritative")]
     [DataRow("und", "fr", "fr", DisplayName = "IETF fills an unset header")]
     [DataRow("fre", "x-unknown", "fre", DisplayName = "Unresolvable IETF tag falls back to the header")]
@@ -743,6 +750,38 @@ public class LanguageVariantTests
             MkvTrack(0, "video", "und"),
             MkvAudio(1, "fre", ietf: "fr-FR", name: planned.Name));
         applied.OriginalLanguage = "English";
+        Assert.IsFalse(applied.CheckHasNonStandardMetadata(profile), "The applied file must rescan clean");
+    }
+
+    // English variants have no tag of their own: the name carries "English (UK)" and the
+    // file keeps eng, and the applied file rescans clean.
+    [TestMethod]
+    public void Standardize_BritishName_KeepsEng_AndConverges()
+    {
+        var settings = new TrackSettings
+        {
+            Enabled = true,
+            AllowedLanguages = [new LanguagePreference(IsoLanguage.Find("English"))],
+            StandardizeTrackNames = true,
+            TrackNameTemplate = "{language}"
+        };
+        var profile = MakeProfile(audio: settings);
+        // A Japanese film, so the profile leaves the English track's Original flag off, as the file has it.
+        var file = ScanMkv(
+            MkvTrack(0, "video", "und"),
+            MkvAudio(1, "eng", name: "English (British)"));
+        file.OriginalLanguage = "Japanese";
+        Assert.AreEqual("English (UK)", file.Snapshot.Tracks.Single(t => t.Index == 1).LanguageName);
+
+        var planned = file.BuildTargetFromProfile(profile).Tracks.Single(t => t.Index == 1);
+        Assert.AreEqual("eng", planned.LanguageCode);
+        Assert.AreEqual("English (UK)", planned.Name);
+
+        var applied = ScanMkv(
+            MkvTrack(0, "video", "und"),
+            MkvAudio(1, "eng", name: planned.Name));
+        applied.OriginalLanguage = "Japanese";
+        Assert.AreEqual("English (UK)", applied.Snapshot.Tracks.Single(t => t.Index == 1).LanguageName);
         Assert.IsFalse(applied.CheckHasNonStandardMetadata(profile), "The applied file must rescan clean");
     }
 
