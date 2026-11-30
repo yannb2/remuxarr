@@ -108,7 +108,7 @@
         {
             var wanted = TrackCheckSession.LanguageFor(region);
             <div class="text-muted d-flex align-items-center flex-wrap gap-2 mt-1" data-testid="region-hint">
-                <span><i class="bi bi-geo-alt me-1"></i>Reads like @region.Label (@region.Words). A hint from the words, not proof.</span>
+                <span title="@guess.Reading?.Summary"><i class="bi bi-geo-alt me-1"></i>Reads like @region.Label (@region.Words). A hint, not proof.</span>
                 @if (wanted != null && Track.LanguageName != wanted)
                 {
                     <button type="button" class="btn btn-sm btn-outline-primary py-0"
@@ -117,6 +117,12 @@
                         Set @wanted
                     </button>
                 }
+            </div>
+        }
+        else if (guess.Reading is { } reading)
+        {
+            <div class="text-muted mt-1" data-testid="region-unclear">
+                <i class="bi bi-geo-alt me-1"></i>Region unclear. @reading.Summary
             </div>
         }
         @if (TrackCheckSession.FlagsDiffer(Track, guess))

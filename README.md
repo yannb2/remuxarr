@@ -186,6 +186,11 @@ Below the tracks, always open:
   the SDH check, the "Commentary or AD?" hint and the "few captions" hint. The word list is in
   **Settings > Processing > Special tracks**, one kind per line, label first; the defaults live in arrkit
   (SpecialTracks).
+- **Region check always says what it read** (1.13.1): when the words are unclear, the line under a French or
+  English track still shows what was found ("Québec words: none. France words: mec. A space before ? and ! in
+  143 of 150."). French tracks also go by their punctuation when the words say nothing: France puts a space
+  before ? and ! ("Quoi ?"), Québec usually doesn't ("Quoi?"). It takes 20 of them and an 85% share; the
+  Québec side is the weaker clue, as OCR can miss a narrow space.
 
 The file title is at the top. There is one queue button, **Add to Queue** at the top of the page. Once
 anything in the table is changed (a track ticked or unticked, moved, renamed, a language or a flag, the
