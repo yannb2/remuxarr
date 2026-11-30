@@ -135,6 +135,14 @@ turn comes. Picking another profile at the top, or **Back to the profile**, fill
 profile's "Remove chapters" and "Clear the file title" included).
 The Remux a file page uses the same table.
 
+The table keeps the profile's order and default flags while you edit it, so one conversion writes what
+the next profile run would: ticking SDH, Forced or Commentary, changing a language, or ticking a track
+back in moves the track where the profile puts it (*Order within a language* included), and the default
+flags follow the profile's rule with the new flags (an SDH track loses Default under *Spec compliant*).
+Moving a track with the arrows makes the order yours (a note above the table says so), and setting
+Default by hand makes that type's default flags yours; applying the profile again starts both over. An
+unticked track stays on its row.
+
 ### Track checks
 
 The checks, taken from Ripparr, sit in the **Check** column of the Tracks table (file page and Remux a
