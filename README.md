@@ -149,6 +149,9 @@ Below the tracks, always open:
   update" line for each. A tag or title typed by hand keeps the typed value. The title is also
   checked (empty, a release name, no year, no SxxEyy, an edition without an `EDITION` tag), as a
   warning only: Radarr and Sonarr write it on the next Rename. IDs, `SOURCE` and `EDITION` never change.
+- **Tags Before / Tags After** (1.12.1): a conversion's details page shows the file's global tags under
+  the tracks, before and after, like the tracks: each tag the conversion added, changed (with "was ...")
+  or removed is marked, and Tags After counts them. Any tag change shows, not only the ones above.
 - **Metadata issues, spelled out** (1.12.2): a file the dashboard counts under Metadata issues says why at the
   top of its page: each thing its profile would still change, with the rule behind it ("Track 1 (English
   TrueHD): Original flag off -> on (audio in the film's original language (English) gets it)", a name the
