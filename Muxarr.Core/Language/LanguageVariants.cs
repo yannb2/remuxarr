@@ -30,7 +30,7 @@ public static class LanguageVariants
         new("French (Canada)", "VFQ",
             ["VFQ", "VOQ", "Québécois", "Quebecois", "Canadian French", "French Canadian"],
             ["VQ", "Québec", "Quebec", "Canada", "Canadian"]),
-        new("French (France)", "VFF", ["VFF", "Truefrench", "True French"], []),
+        new("French (France)", "VFF", ["VFF", "Truefrench", "True French", "Parisian", "Parisien"], ["France"]),
         new("French (Belgium)", "VFB", ["VFB"], []),
         new("French", null, ["VFI", "VOF", "VF"], []),
         new("Spanish (Spain)", "Castellano", ["Castellano", "Castilian", "European Spanish"], []),
@@ -59,6 +59,26 @@ public static class LanguageVariants
     public static string? PreferredMarker(IsoLanguage language)
     {
         return language.IsVariant ? Table.FirstOrDefault(v => v.Name == language.Name)?.PreferredMarker : null;
+    }
+
+    /// <summary>
+    /// Every word a name may use for this variant: its scene markers ("VFQ", "Canadian",
+    /// "Parisian") and its own names. Empty for a plain language. Lets a name that says
+    /// "French (Canadian)" count as saying French (Canada).
+    /// </summary>
+    public static IEnumerable<string> Markers(IsoLanguage language)
+    {
+        if (!language.IsVariant)
+        {
+            return [];
+        }
+
+        var listed = Table.Where(v => v.Name == language.Name)
+            .SelectMany(v => v.SelfIdentifying.Concat(v.BaseOnly).Append(v.PreferredMarker ?? ""));
+        return listed.Concat(OwnMarkers(language).Select(m => m ?? ""))
+            .Where(m => m.Length > 0)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
     }
 
     /// <summary>

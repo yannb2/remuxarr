@@ -325,6 +325,10 @@ public class CodecNamesTests
     [DataRow("English", "Commentary 2", "English (Commentary #2) - PGS")]
     [DataRow("French", "French (Commentary #2)", "French (Commentary #2) - PGS")]
     [DataRow("French", "Français (Commentaire #1)", "French (Commentary #1) - PGS")]
+    [DataRow("French (Canada)", "French (Canadian) (Commentary #1)", "French (Canada) (Commentary #1) - PGS")]
+    [DataRow("French (France)", "French (Parisian) (Commentary #1)", "French (France) (Commentary #1) - PGS")]
+    [DataRow("French (Canada)", "French (Canada) (Commentary) - French (Canadian) (Commentary #2) - PGS",
+        "French (Canada) (Commentary #2) - PGS", DisplayName = "A name nested by an earlier run comes apart")]
     public void Template_ANumberedCommentaryKeepsItsNumberOnce(string language, string name, string expected)
     {
         // Release groups number commentaries: "English (Commentary #1)", "(Commentary #2)".
@@ -409,6 +413,11 @@ public class CodecNamesTests
     {
         Assert.IsTrue(RedundantName.AddsNothing("FRE (Commentaire)", "French (Commentary) - PGS", "French"));
         Assert.IsTrue(RedundantName.AddsNothing("Français", "French - PGS", "French"));
+        Assert.IsTrue(RedundantName.AddsNothing("French (Canadian)", "French (Canada) - PGS", "French (Canada)"),
+            "a variant's own words say the variant");
+        Assert.IsTrue(RedundantName.AddsNothing("Parisian", "French (France) - PGS", "French (France)"));
+        Assert.IsFalse(RedundantName.AddsNothing("French (Canadian)", "French - PGS", "French"),
+            "on a plain French track, Canadian says something");
         Assert.IsFalse(RedundantName.AddsNothing("English", "French - PGS", "French"), "another language says something");
         Assert.IsFalse(RedundantName.AddsNothing("Director and cast", "English (Commentary) - PGS", "English"));
         Assert.IsFalse(RedundantName.AddsNothing("", "English - PGS", "English"));

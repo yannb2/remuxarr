@@ -97,6 +97,10 @@ public class LanguageVariantTests
     [DataRow("Canada", "Undetermined", null, DisplayName = "Generic region word needs a matching base")]
     [DataRow("Truefrench - E-AC-3 5.1", "French", "French (France)")]
     [DataRow("VFF 5.1", "French", "French (France)")]
+    [DataRow("French (Parisian) (Commentary #1)", "French", "French (France)")]
+    [DataRow("Parisian", "Undetermined", "French (France)", DisplayName = "Parisian resolves und")]
+    [DataRow("France", "French", "French (France)")]
+    [DataRow("France", "Undetermined", null, DisplayName = "France alone needs a French base")]
     [DataRow("VFB", "French", "French (Belgium)")]
     [DataRow("VFQ", "Undetermined", "French (Canada)", DisplayName = "Strong marker resolves und")]
     [DataRow("VF", "Undetermined", "French", DisplayName = "Regionless dub marker resolves und to base")]
@@ -709,6 +713,36 @@ public class LanguageVariantTests
         var applied = ScanMkv(
             MkvTrack(0, "video", "und"),
             MkvAudio(1, "fre", ietf: "fr-CA", name: planned.Name));
+        Assert.IsFalse(applied.CheckHasNonStandardMetadata(profile), "The applied file must rescan clean");
+    }
+
+    // A disc's "French (Parisian)" track tagged plain fre: the scan reads France from the
+    // name, the run writes fr-FR, and the applied file rescans clean.
+    [TestMethod]
+    public void Standardize_ParisianName_WritesFrFr_AndConverges()
+    {
+        var settings = new TrackSettings
+        {
+            Enabled = true,
+            AllowedLanguages = [new LanguagePreference(IsoLanguage.Find("French"))],
+            StandardizeTrackNames = true,
+            TrackNameTemplate = "{language}"
+        };
+        var profile = MakeProfile(audio: settings);
+        var file = ScanMkv(
+            MkvTrack(0, "video", "und"),
+            MkvAudio(1, "fre", name: "French (Parisian)"));
+        file.OriginalLanguage = "English";
+        Assert.AreEqual("French (France)", file.Snapshot.Tracks.Single(t => t.Index == 1).LanguageName);
+
+        var planned = file.BuildTargetFromProfile(profile).Tracks.Single(t => t.Index == 1);
+        Assert.AreEqual("fr-FR", planned.LanguageCode);
+        Assert.AreEqual("French (France)", planned.Name);
+
+        var applied = ScanMkv(
+            MkvTrack(0, "video", "und"),
+            MkvAudio(1, "fre", ietf: "fr-FR", name: planned.Name));
+        applied.OriginalLanguage = "English";
         Assert.IsFalse(applied.CheckHasNonStandardMetadata(profile), "The applied file must rescan clean");
     }
 
