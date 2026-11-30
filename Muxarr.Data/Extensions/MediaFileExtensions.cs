@@ -1105,9 +1105,21 @@ public static class MediaFileExtensions
     public static bool CheckHasNonStandardMetadata(this MediaFile file, Profile? profile,
         ConversionPlan? prebuiltTarget = null)
     {
+        return file.MetadataIssues(profile, prebuiltTarget).Count > 0;
+    }
+
+    /// <summary>
+    /// What the profile would still change in the file's metadata, each with why: the reasons the file counts
+    /// under Metadata issues. TrackIndex names the track (null for the file title); an order issue names the
+    /// track type instead. Empty when nothing would change.
+    /// </summary>
+    public static List<MetadataIssue> MetadataIssues(this MediaFile file, Profile? profile,
+        ConversionPlan? prebuiltTarget = null)
+    {
+        var issues = new List<MetadataIssue>();
         if (profile == null)
         {
-            return false;
+            return issues;
         }
 
         var target = prebuiltTarget ?? file.BuildTargetFromProfile(profile);
@@ -1115,80 +1127,74 @@ public static class MediaFileExtensions
 
         if (target.Title != null && !string.Equals(target.Title, file.Snapshot.Title ?? "", StringComparison.Ordinal))
         {
-            return true;
+            issues.Add(new MetadataIssue(null, null, "File title",
+                target.Title.Length == 0
+                    ? $"\"{file.Snapshot.Title}\" would be cleared: the profile's \"Clear the file title\" is on"
+                    : $"\"{file.Snapshot.Title}\" -> \"{target.Title}\""));
         }
 
         foreach (var preview in target.Tracks)
         {
-            if (originals.TryGetValue(preview.Index, out var original) &&
-                HasMetadataChanges(original, preview))
+            if (originals.TryGetValue(preview.Index, out var original))
             {
-                return true;
+                var label = $"Track {original.Index} ({original.GetDisplayLanguage()} {original.Codec.FormatCodec()})";
+                issues.AddRange(MetadataChanges(original, preview, file.OriginalLanguage)
+                    .Select(c => new MetadataIssue(original.Index, original.Type, label, c)));
             }
         }
 
-        if (IsReordered(target.Tracks.Where(t => t.Type == MediaTrackType.Audio).ToList()))
+        foreach (var type in new[] { MediaTrackType.Audio, MediaTrackType.Subtitles })
         {
-            return true;
+            var tracks = target.Tracks.Where(t => t.Type == type).ToList();
+            if (IsReordered(tracks))
+            {
+                var word = type == MediaTrackType.Audio ? "Audio" : "Subtitle";
+                var order = string.Join(", ", tracks.Select(t => t.Index));
+                issues.Add(new MetadataIssue(null, type, $"{word} order",
+                    $"not in the profile's order (its language priority, then its order rules): it would be {order}"));
+            }
         }
 
-        if (IsReordered(target.Tracks.Where(t => t.Type == MediaTrackType.Subtitles).ToList()))
-        {
-            return true;
-        }
-
-        return false;
+        return issues;
     }
 
-    private static bool HasMetadataChanges(IMediaTrack original, TrackPlan target)
+    private static IEnumerable<string> MetadataChanges(IMediaTrack original, TrackPlan target, string? originalLanguage)
     {
         if (target.Name != null && !string.Equals(target.Name, original.Name ?? "", StringComparison.Ordinal))
         {
-            return true;
+            yield return $"name \"{original.Name}\" -> \"{target.Name}\" (the profile's track name template)";
         }
 
         if (target.LanguageCode != null && !string.Equals(target.LanguageCode, original.LanguageCode, StringComparison.Ordinal))
         {
-            return true;
+            yield return $"language code {Quoted(original.LanguageCode)} -> {Quoted(target.LanguageCode)}" +
+                         (original.Type == MediaTrackType.Video
+                             ? " (the profile's video language setting)"
+                             : " (the profile writes this code for the language)");
         }
 
-        if (target.IsDefault is { } isDefault && isDefault != original.IsDefault)
+        foreach (var (flag, wanted, now, why) in new (string, bool?, bool, string)[]
+                 {
+                     ("Default", target.IsDefault, original.IsDefault, "the profile's default track rules"),
+                     ("Forced", target.IsForced, original.IsForced, "forced follows the track name or the profile"),
+                     ("SDH", target.IsHearingImpaired, original.IsHearingImpaired, "SDH follows the track name or a check"),
+                     ("AD", target.IsVisualImpaired, original.IsVisualImpaired, "audio description follows the track name"),
+                     ("Commentary", target.IsCommentary, original.IsCommentary, "commentary follows the track name or a check"),
+                     ("Original", target.IsOriginal, original.IsOriginal,
+                         string.IsNullOrEmpty(originalLanguage)
+                             ? "audio in the film's original language gets it"
+                             : $"audio in the film's original language ({originalLanguage}) gets it, other audio loses it"),
+                     ("Dub", target.IsDub, original.IsDub, "dub follows the track name")
+                 })
         {
-            return true;
+            if (wanted is { } value && value != now)
+            {
+                yield return $"{flag} flag {(now ? "on" : "off")} -> {(value ? "on" : "off")} ({why})";
+            }
         }
-
-        if (target.IsForced is { } isForced && isForced != original.IsForced)
-        {
-            return true;
-        }
-
-        if (target.IsHearingImpaired is { } isHi && isHi != original.IsHearingImpaired)
-        {
-            return true;
-        }
-
-        if (target.IsVisualImpaired is { } isVi && isVi != original.IsVisualImpaired)
-        {
-            return true;
-        }
-
-        if (target.IsCommentary is { } isComm && isComm != original.IsCommentary)
-        {
-            return true;
-        }
-
-        if (target.IsOriginal is { } isOrig && isOrig != original.IsOriginal)
-        {
-            return true;
-        }
-
-        if (target.IsDub is { } isDub && isDub != original.IsDub)
-        {
-            return true;
-        }
-
-        return false;
     }
+
+    private static string Quoted(string? code) => string.IsNullOrEmpty(code) ? "(none)" : $"\"{code}\"";
 
     private static bool IsReordered(List<TrackPlan> tracks)
     {

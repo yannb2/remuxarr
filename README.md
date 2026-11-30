@@ -149,6 +149,12 @@ Below the tracks, always open:
   update" line for each. A tag or title typed by hand keeps the typed value. The title is also
   checked (empty, a release name, no year, no SxxEyy, an edition without an `EDITION` tag), as a
   warning only: Radarr and Sonarr write it on the next Rename. IDs, `SOURCE` and `EDITION` never change.
+- **Metadata issues, spelled out** (1.12.2): a file the dashboard counts under Metadata issues says why at the
+  top of its page: each thing its profile would still change, with the rule behind it ("Track 1 (English
+  TrueHD): Original flag off -> on (audio in the film's original language (English) gets it)", a name the
+  template would rewrite, a language code, the audio or subtitle order). Those tracks are highlighted in the
+  table with the same line. When the count comes from an older scan and nothing would change now, the box says
+  so: Analyze File scans the file again. "Now:" under a track also shows the Original flag.
 
 The file title is at the top. There is one queue button, **Add to Queue** at the top of the page. Once
 anything in the table is changed (a track ticked or unticked, moved, renamed, a language or a flag, the
