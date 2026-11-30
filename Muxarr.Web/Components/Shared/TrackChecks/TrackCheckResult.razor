@@ -95,10 +95,19 @@
             </span>
             <button type="button" class="btn btn-sm btn-link text-muted p-0 ms-auto" @onclick="() => Session.Update(() => state.Guess = null)">Close</button>
         </div>
-        @if (guess.French is { Region: not null } french)
+        @if (guess.Region is { } region)
         {
-            <div class="text-muted">
-                Reads like French from @(french.Region == "CA" ? "Québec" : "France") (@french.Evidence).
+            var wanted = TrackCheckSession.LanguageFor(region);
+            <div class="text-muted d-flex align-items-center flex-wrap gap-2 mt-1" data-testid="region-hint">
+                <span><i class="bi bi-geo-alt me-1"></i>Reads like @region.Label (@region.Words). A hint from the words, not proof.</span>
+                @if (wanted != null && Track.LanguageName != wanted)
+                {
+                    <button type="button" class="btn btn-sm btn-outline-primary py-0"
+                            title="Set this track's language; the table shows it before anything is written"
+                            @onclick="() => OnLanguage.InvokeAsync(wanted)">
+                        Set @wanted
+                    </button>
+                }
             </div>
         }
         @if (TrackCheckSession.FlagsDiffer(Track, guess))
@@ -154,6 +163,9 @@
 
     /// <summary>Sets flags on this track in the Tracks table.</summary>
     [Parameter] public EventCallback<TrackFlagPreset> OnFlags { get; set; }
+
+    /// <summary>Sets the track's language (a region hint's "Set French (Canada)").</summary>
+    [Parameter] public EventCallback<string> OnLanguage { get; set; }
 
     /// <summary>Unticks the track in the Tracks table, so the conversion leaves it out.</summary>
     [Parameter] public EventCallback OnDrop { get; set; }

@@ -305,6 +305,7 @@
                     <td colspan="2" class="border-0"></td>
                     <td colspan="@(Columns - 2)" class="pt-0">
                         <TrackCheckResult Session="Checks" Track="track" OnFlags="preset => SetFlags(track, preset)"
+                                          OnLanguage="name => Editor.SetLanguage(track, name)"
                                           Kept="isChecked" OnDrop="() => Untick(track)"/>
                     </td>
                 </tr>
