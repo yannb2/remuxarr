@@ -86,9 +86,11 @@ else
 
             @if (Settings.AddSrtWithoutSdh)
             {
-                <ToolTip Tip="Adds an SRT without SDH when a language only has SDH picture subtitles">
+                <ToolTip Tip="@(Settings.CheckSdhWholeTrack
+                                  ? "Adds an SRT without SDH when a language only has SDH picture subtitles; unflagged tracks are checked whole"
+                                  : "Adds an SRT without SDH when a language only has SDH picture subtitles")">
                     <span class="badge text-bg-info me-1">
-                        <i class="bi bi-plus-lg me-1"></i>SRT
+                        <i class="bi bi-plus-lg me-1"></i>SRT@(Settings.CheckSdhWholeTrack ? " (whole)" : "")
                     </span>
                 </ToolTip>
             }

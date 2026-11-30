@@ -102,6 +102,14 @@
                 }
                 @guess.Reason
             </span>
+            @if (state.AllCaptions is { Count: > 0 } all && !state.ShowAll)
+            {
+                <button type="button" class="btn btn-sm btn-outline-primary py-0" data-testid="read-all"
+                        title="List every caption the whole-track check read, with the lines behind SDH, commentary and region marked"
+                        @onclick="() => Session.Update(() => state.ShowAll = true)">
+                    <i class="bi bi-card-list me-1"></i>Read every caption (@all.Count)
+                </button>
+            }
             <button type="button" class="btn btn-sm btn-link text-muted p-0 ms-auto" @onclick="() => Session.Update(() => state.Guess = null)">Close</button>
         </div>
         @if (guess.Region is { } region)
@@ -166,6 +174,65 @@
                     </div>
                 }
             }
+        </div>
+    </div>
+}
+
+@if (state.ShowAll && state.AllCaptions is { } every)
+{
+    var shown = TrackCheckSession.Filter(every, state.AllKind, state.AllSearch);
+    <div class="mt-2" data-testid="every-caption">
+        <div class="d-flex align-items-center flex-wrap gap-1 mb-1 small">
+            <span class="text-muted me-1">
+                @(state.AllPictures != null ? "Every caption, as Tesseract read it" : "Every caption") (@shown.Count of @every.Count):
+            </span>
+            <button type="button" class="btn btn-sm py-0 px-1 @(state.AllKind == "" ? "btn-secondary" : "btn-outline-secondary")"
+                    @onclick="() => Session.Update(() => state.AllKind = string.Empty)">All</button>
+            @foreach (var (kind, label, count) in TrackCheckSession.KindCounts(every))
+            {
+                <button type="button" class="btn btn-sm py-0 px-1 @(state.AllKind == kind ? "btn-secondary" : "btn-outline-secondary")"
+                        title="Only the captions with @label.ToLowerInvariant()"
+                        @onclick="() => Session.Update(() => state.AllKind = state.AllKind == kind ? string.Empty : kind)">@label (@count)</button>
+            }
+            <input type="search" class="form-control form-control-sm ms-1" style="max-width: 200px" placeholder="Find text"
+                   value="@state.AllSearch" @oninput="e => Session.Update(() => state.AllSearch = e.Value?.ToString() ?? string.Empty)"/>
+            <button type="button" class="btn btn-sm btn-link text-muted p-0 ms-auto" @onclick="() => Session.Update(() => state.ShowAll = false)">Close</button>
+        </div>
+        <div class="mux-sub-preview border rounded p-2" style="max-height: 520px; overflow-y: auto; background: #1b1b1b;">
+            @if (shown.Count == 0)
+            {
+                <div class="text-secondary small">No caption matches.</div>
+            }
+            <Virtualize Items="shown" Context="line" ItemSize="28" OverscanCount="20">
+                <div class="mb-1 text-light small" @key="line.Number">
+                    <div class="d-flex align-items-baseline">
+                        <span class="text-secondary me-3 flex-shrink-0" style="min-width: 5.5em" title="Caption @line.Number">@TrackCheckSession.Clock(line.Caption.Start)</span>
+                        <span class="flex-grow-1" style="white-space: pre-line;">@(line.Caption.Text.Length > 0 ? line.Caption.Text : "(nothing read)")</span>
+                        <span class="d-flex flex-wrap gap-1 ms-2 flex-shrink-0">
+                            @if (line.Caption.Forced)
+                            {
+                                <span class="badge text-bg-secondary">Forced</span>
+                            }
+                            @foreach (var mark in line.Marks)
+                            {
+                                <span class="badge @(mark.Kind is "sdh" or "commentary" ? "text-bg-warning" : "text-bg-info")">@mark.Label</span>
+                            }
+                            @if (state.AllPictures != null)
+                            {
+                                var open = state.OpenPictures.Contains(line.Number);
+                                <button type="button" class="btn btn-sm btn-link text-secondary p-0" title="@(open ? "Hide the picture" : "Show the caption's picture, to compare with what Tesseract read")"
+                                        @onclick="() => Session.Update(() => { if (!state.OpenPictures.Remove(line.Number)) state.OpenPictures.Add(line.Number); })">
+                                    <i class="bi @(open ? "bi-image-fill" : "bi-image")"></i>
+                                </button>
+                            }
+                        </span>
+                    </div>
+                    @if (state.OpenPictures.Contains(line.Number) && Session.PictureOf(state, line) is { } picture)
+                    {
+                        <div class="text-center my-1"><img src="@picture" alt="Caption @line.Number" style="max-width: 100%; max-height: 90px;"/></div>
+                    }
+                </div>
+            </Virtualize>
         </div>
     </div>
 }
