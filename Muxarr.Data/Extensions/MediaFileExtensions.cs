@@ -1541,24 +1541,36 @@ public static class MediaFileExtensions
 
         // MKV has no flag for an isolated score or a trivia track: the name is all that says it,
         // so the word stays, as {description} or in brackets at the end.
-        var special = track.SpecialLabel();
+        // MKV has no flag for an isolated score or a trivia track: the name is all that says it,
+        // so the word stays: as {description}, else in brackets right after the language,
+        // "French (Canada) (Sing-Along) - PGS", the way the flag overrides write "(SDH)".
+        var special = track.SpecialLabel() ?? SpecialTrackWords.Label(description);
         if (text.Length == 0 && special != null && UsesDescription(template))
         {
             text = special;
         }
 
-        var result = RenderTemplate(track, template, codecNames, dolbyVisionTemplate, text);
+        var labelled = special != null && !UsesDescription(template) ? WithLabelAfterLanguage(template, special) : null;
+        var result = RenderTemplate(track, labelled ?? template, codecNames, dolbyVisionTemplate, text);
+
+        // The special word the label already says, wherever the old name had it.
+        bool SaidByLabel(string note) => labelled != null && SpecialTrackWords.Label(note) != null;
 
         // A template without {description} keeps a description it recognised (typed in the
         // custom conversion, or written by another template) in brackets at the end.
         if (!UsesDescription(template) && found.Matched && found.Text.Length > 0)
         {
+            if (SaidByLabel(found.Text))
+            {
+                return string.IsNullOrWhiteSpace(result) ? null : result;
+            }
+
             result = result.Length == 0 ? found.Text : $"{result} ({found.Text})";
         }
         // A name no template wrote that is the language and a note ("English (Trivia)") keeps the
         // note the same way, unless the name says it already or the template carries the name.
         else if (!UsesDescription(template) && !found.Matched && !UsesNameText(template) && result.Length > 0
-                 && RedundantName.LanguageNote(track.Name, track.LanguageName) is { } note)
+                 && RedundantName.LanguageNote(track.Name, track.LanguageName) is { } note && !SaidByLabel(note))
         {
             var check = RedundantName.Check(note, result, track.LanguageName);
             result = check switch
@@ -1569,12 +1581,20 @@ public static class MediaFileExtensions
             };
         }
 
+        // A template without {language}: the word goes at the end.
         if (special != null && result.Length > 0 && SpecialTrackWords.Label(result) == null)
         {
             result = $"{result} ({special})";
         }
 
         return string.IsNullOrWhiteSpace(result) ? null : result;
+    }
+
+    // "{language} - {codec}" becomes "{language} (Sing-Along) - {codec}". Null without {language}.
+    private static string? WithLabelAfterLanguage(string template, string label)
+    {
+        var at = template.IndexOf("{language}", StringComparison.OrdinalIgnoreCase);
+        return at < 0 ? null : template.Insert(at + "{language}".Length, $" ({label})");
     }
 
     private static string RenderTemplate(IMediaTrack track, string template,

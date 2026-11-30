@@ -237,10 +237,10 @@ public class CodecNamesTests
     {
         var track = Audio(codec: nameof(AudioCodec.Ac3), channels: 2);
 
-        var named = track.ApplyTrackNameTemplate(AudioTemplate, description: "Isolated score");
+        var named = track.ApplyTrackNameTemplate(AudioTemplate, description: "Remastered mix");
         track.Name = named;
 
-        Assert.AreEqual("English - AC-3 2.0 (Isolated score)", named);
+        Assert.AreEqual("English - AC-3 2.0 (Remastered mix)", named);
         Assert.AreEqual(named, track.ApplyTrackNameTemplate(AudioTemplate), "kept on a rerun");
         Assert.AreEqual("English - AC-3 2.0", Audio(codec: nameof(AudioCodec.Ac3), channels: 2, trackName: "Surround")
             .ApplyTrackNameTemplate(AudioTemplate), "a name no template wrote is not kept");
@@ -363,13 +363,16 @@ public class CodecNamesTests
     }
 
     [TestMethod]
-    [DataRow("English (Trivia)", "English - PGS (Trivia)")]
-    [DataRow("English [Trivia track]", "English - PGS (Trivia track)")]
-    [DataRow("Eng (Trivia)", "English - PGS (Trivia)")]
+    [DataRow("English (Director's Notes)", "English - PGS (Director's Notes)")]
+    [DataRow("English [Director's notes]", "English - PGS (Director's notes)")]
+    [DataRow("Eng (Director's Notes)", "English - PGS (Director's Notes)")]
     [DataRow("English", "English - PGS")]
     [DataRow("English (Subtitles)", "English - PGS")]
-    [DataRow("Trivia", "English - PGS (Trivia)")] // a special-track word: kept even alone
-    [DataRow("Isolated Score", "English - PGS (Isolated Score)")]
+    // Special-track words go after the language, the way the flag overrides write "(SDH)".
+    [DataRow("English (Trivia)", "English (Trivia) - PGS")]
+    [DataRow("English [Trivia track]", "English (Trivia) - PGS")]
+    [DataRow("Trivia", "English (Trivia) - PGS")]
+    [DataRow("Isolated Score", "English (Isolated Score) - PGS")]
     [DataRow("Some release (2019)", "English - PGS")]
     public void Template_ALanguageNoteIsKept(string name, string expected)
     {
