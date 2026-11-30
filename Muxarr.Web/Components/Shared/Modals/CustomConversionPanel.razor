@@ -135,7 +135,7 @@
             var isVideo = track.Type == MediaTrackType.Video;
             var isChecked = Editor.IsSelected(track);
             var trackIssues = Issues.Where(i => i.TrackIndex == track.Index).ToList();
-            <tr class="@(!isChecked && !isVideo ? "opacity-50" : "") @(trackIssues.Count > 0 ? "table-warning" : "")">
+            <tr class="@(!isChecked && !isVideo ? "opacity-50" : "") @(trackIssues.Count > 0 ? "mux-issue-row" : "")">
                 <td class="text-center pe-0 mux-cell-inline">
                     @if (!isVideo)
                     {
@@ -267,6 +267,16 @@
                                         <i class="bi bi-eye"></i>
                                     </button>
                                 </ToolTip>
+                                @if (Editor.CanFlagOriginal)
+                                {
+                                    <ToolTip Tip="Original - Audio in the film's original language. The profile sets it from the original language Radarr/Sonarr report.">
+                                        <button type="button"
+                                                class="btn btn-sm @(track.IsOriginal ? "btn-primary" : "btn-outline-secondary")"
+                                                @onclick="() => Editor.Edit(track, t => t.IsOriginal = !t.IsOriginal)">
+                                            <i class="bi bi-check-circle"></i>
+                                        </button>
+                                    </ToolTip>
+                                }
                             }
                             <ToolTip
                                 Tip="Dub - Translated audio (e.g. English dub of a Japanese show). Matroska has no FlagDub; the state is stored in the track title and will be appended/stripped automatically when you toggle this. On MP4 it maps to a native disposition flag.">

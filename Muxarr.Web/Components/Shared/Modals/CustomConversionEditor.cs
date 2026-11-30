@@ -230,6 +230,9 @@ public class CustomConversionEditor
 
     public bool CanEditTags => _file.Snapshot.ContainerType.ToContainerFamily() == ContainerFamily.Matroska;
 
+    /// <summary>Matroska keeps an Original flag on each track; MP4 drops it on copy.</summary>
+    public bool CanFlagOriginal => _file.Snapshot.ContainerType.ToContainerFamily() == ContainerFamily.Matroska;
+
     public bool TagsChanged => Tags.Any(t => t.IsChanged && !(t.IsNew && t.Removed));
 
     public void AddTag()
@@ -485,6 +488,14 @@ public class CustomConversionEditor
             if (resolved.IsVisualImpaired is { } isAd)
             {
                 editable.IsVisualImpaired = isAd;
+            }
+
+            // The profile marks audio in the film's original language as Original
+            // (null on containers that cannot keep it). Left out, a run from the
+            // table wrote the file's old flag back and the file stayed flagged.
+            if (resolved.IsOriginal is { } isOriginal)
+            {
+                editable.IsOriginal = isOriginal;
             }
 
             // Matroska strips IsDub during resolution and encodes it in the title;
