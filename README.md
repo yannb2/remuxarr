@@ -158,6 +158,11 @@ Below the tracks, always open:
   template would rewrite, a language code, the audio or subtitle order). Those tracks are highlighted in the
   table with the same line. When the count comes from an older scan and nothing would change now, the box says
   so: Analyze File scans the file again. "Now:" under a track also shows the Original flag.
+- **Original flag from the table** (1.12.4): filling the table from a profile now takes the profile's
+  Original flag too (audio in the film's original language gets it, other audio loses it), and changing an
+  audio track's language moves the flag with it. Before, a run from an edited table wrote the file's old flag
+  back, so a remuxed file stayed under Metadata issues. Matroska audio rows have an **Original** toggle
+  (circle-check) next to AD. Rows with an issue get an amber edge and a faint tint instead of a yellow fill.
 
 The file title is at the top. There is one queue button, **Add to Queue** at the top of the page. Once
 anything in the table is changed (a track ticked or unticked, moved, renamed, a language or a flag, the

@@ -752,3 +752,20 @@
         opacity: 1;
     }
 }
+
+/* Metadata issues: a thin amber edge and a faint tint, so the row stays readable in both themes
+   (Bootstrap's table-warning is a fixed light yellow, even in dark mode). */
+.mux-issue-row {
+    --bs-table-bg-state: rgba(var(--bs-warning-rgb), 0.07);
+}
+
+.mux-issue-row > td:first-child {
+    box-shadow: inset 3px 0 0 var(--bs-warning), inset 0 0 0 9999px var(--bs-table-bg-state);
+}
+
+.mux-issue-box {
+    background: rgba(var(--bs-warning-rgb), 0.07);
+    border: 1px solid var(--bs-border-color);
+    border-left: 3px solid var(--bs-warning);
+    color: var(--bs-body-color);
+}

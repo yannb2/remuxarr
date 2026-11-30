@@ -1349,6 +1349,14 @@ public static class MediaFileExtensions
 
         edit(track);
 
+        // Audio moved to or from the film's original language takes or loses the
+        // Original flag, as a profile run would give it.
+        if (track.Type == MediaTrackType.Audio && !string.IsNullOrEmpty(file.OriginalLanguage)
+            && !string.Equals(track.LanguageName, language, StringComparison.Ordinal))
+        {
+            track.IsOriginal = SameBaseLanguage(track.LanguageName, file.OriginalLanguage);
+        }
+
         var name = track.Name;
         if (wasStandardized)
         {
