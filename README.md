@@ -172,6 +172,12 @@ Below the tracks, always open:
   "American English", "Canadian" on an English track). They have no language tag of their own: the file keeps
   `eng`, and an `en-US` or `en-GB` tag still reads as plain English, because many WEB releases tag every
   English track en-US. Pick one in the custom conversion and the name carries it, as on MP4.
+- **Region hint on the subtitle check** (1.12.7): Check (or the whole-track check) on a French or English
+  subtitle track also reads its words. Québec words ("fin de semaine", "courriel") or France words
+  ("week-end", "parking"), US spelling ("color", "center", "mom") or British spelling ("colour", "centre",
+  "mum") show under the track with the words found and a **Set French (Canada)** / **Set English (UK)**
+  button. A hint only: nothing is set until you click. Canadian English subtitles mostly spell the British
+  way. The word lists live in arrkit (SubtitleRegion), shared with Ripparr.
 
 The file title is at the top. There is one queue button, **Add to Queue** at the top of the page. Once
 anything in the table is changed (a track ticked or unticked, moved, renamed, a language or a flag, the

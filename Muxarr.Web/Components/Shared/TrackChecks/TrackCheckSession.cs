@@ -155,7 +155,7 @@ public sealed class TrackCheckSession : IDisposable
             var captions = await TrackSampler.ReadAsync(sample, track.LanguageCode, "tesseract", folder, _cancel.Token);
             // Ripparr also weighs "a second, longer track in the same language"; the file page
             // has no caption counts for the other tracks, so that clue is left out here.
-            state.Guess = SubtitleClassifier.Guess(captions, false);
+            state.Guess = SubtitleClassifier.Guess(captions, false, track.LanguageCode);
         });
     }
 
@@ -195,7 +195,7 @@ public sealed class TrackCheckSession : IDisposable
                     _ = RaiseChanged();
                 }
             }, _cancel.Token);
-            state.Guess = SubtitleClassifier.Guess(captions, false);
+            state.Guess = SubtitleClassifier.Guess(captions, false, track.LanguageCode);
         });
     }
 
@@ -217,6 +217,19 @@ public sealed class TrackCheckSession : IDisposable
             await RaiseChanged();
         }
     }
+
+    /// <summary>
+    /// The language a region hint points to, by this app's names: Québec words give French (Canada),
+    /// British spelling English (UK). Null for a region the app has no language for.
+    /// </summary>
+    public static string? LanguageFor(RegionGuess region) => region.Region switch
+    {
+        "CA" => "French (Canada)",
+        "FR" => "French (France)",
+        "US" => "English (US)",
+        "GB" => "English (UK)",
+        _ => null
+    };
 
     /// <summary>Subtitle tracks the checks can read (PGS and text; not VobSub or DVB pictures).</summary>
     public static bool CanRead(IMediaTrack track) =>
