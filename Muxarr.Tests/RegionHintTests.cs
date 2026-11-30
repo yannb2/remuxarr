@@ -36,4 +36,19 @@ public class RegionHintTests
         Assert.AreEqual("French (Canada)", track.LanguageName);
         Assert.AreEqual("fr-CA", editor.Build().Tracks.First(t => t.Index == 1).LanguageCode);
     }
+
+    [TestMethod]
+    public void UnclearWords_StillGiveAReading()
+    {
+        // Aladdin's French tracks: no regional words, so the page used to show nothing at all.
+        var captions = new[] { "Où vas-tu ?", "Viens avec moi.", "Je ne sais pas.", "Prince Ali !", "Merci.", "Allons-y." }
+            .Select((t, i) => new OcrCaption(i + 1, TimeSpan.FromSeconds(i * 5), TimeSpan.FromSeconds(i * 5 + 3), false, t, t))
+            .ToList();
+
+        var guess = SubtitleClassifier.Guess(captions, false, "fr-CA");
+
+        Assert.IsNull(guess.Region);
+        Assert.AreEqual("Québec words: none. France words: none. A space before ? and ! in 2 of 2 (too few to count, 20 needed).",
+            guess.Reading?.Summary);
+    }
 }
