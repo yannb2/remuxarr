@@ -40,7 +40,10 @@
         </div>
     }
 
-    <table class="table table-sm align-middle mb-0 mux-card-table">
+    @* Rows hold still while the pointer is on the table, so a flagged track does not slide away
+       before the next click; the profile's order catches up when the pointer leaves. *@
+    <table class="table table-sm align-middle mb-0 mux-card-table"
+           @onmouseenter="Editor.HoldOrder" @onmouseleave="Editor.ReleaseOrder">
         <thead>
         <tr>
             <th style="width: 52px;"></th>
@@ -65,6 +68,13 @@
                 <tr>
                     <td colspan="@Columns" class="fw-semibold text-body-secondary small py-1">
                         <i class="bi @TrackTypeDisplay.Icon(track.Type) me-1"></i>@TrackTypeDisplay.Label(track.Type)
+                        @if (Editor.OrderOwed(track.Type))
+                        {
+                            <span class="fw-normal ms-2">
+                                <i class="bi bi-arrow-down-up me-1"></i>Moves to the profile's order when the pointer
+                                leaves the table
+                            </span>
+                        }
                     </td>
                 </tr>
             }

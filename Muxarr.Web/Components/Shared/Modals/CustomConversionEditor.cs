@@ -33,6 +33,13 @@ public class CustomConversionEditor
     private bool _orderFollowsProfile;
     private readonly HashSet<MediaTrackType> _defaultsSetByHand = [];
 
+    // While the pointer is on the table, an edit does not move rows: the track the user just
+    // flagged would slide away under the pointer and the next click would land on another track.
+    // The types whose order is owed wait here and move when the pointer leaves (ReleaseOrder);
+    // Build already queues them in the profile's order.
+    private bool _holdingOrder;
+    private readonly HashSet<MediaTrackType> _orderOwed = [];
+
     public CustomConversionEditor(MediaFile file)
     {
         _file = file;
@@ -499,6 +506,7 @@ public class CustomConversionEditor
 
         TakeProfileOrder(target);
         _orderFollowsProfile = true;
+        _orderOwed.Clear();
         _defaultsSetByHand.Clear();
         MarkUnedited();
     }
@@ -521,14 +529,13 @@ public class CustomConversionEditor
 
         if (_orderFollowsProfile)
         {
-            var rows = _tracks
-                .Select((t, i) => (Track: t, Row: i))
-                .Where(x => x.Track.Type == type && _selected.Contains(x.Track.Index))
-                .ToList();
-            var ordered = _file.OrderLikeProfile(profile, rows.Select(x => x.Track).ToList());
-            for (var i = 0; i < rows.Count; i++)
+            if (_holdingOrder)
             {
-                _tracks[rows[i].Row] = ordered[i];
+                _orderOwed.Add(type);
+            }
+            else
+            {
+                OrderLikeProfile(_tracks, profile, type);
             }
         }
 
@@ -540,6 +547,64 @@ public class CustomConversionEditor
                 _file.ReassignDefaultFlags(profile, kept, flagged);
             }
         }
+    }
+
+    // The kept tracks of one type take the profile's order, in the rows kept tracks of the type
+    // hold in the list now.
+    private void OrderLikeProfile(List<TrackSnapshot> tracks, Profile profile, MediaTrackType type)
+    {
+        var rows = tracks
+            .Select((t, i) => (Track: t, Row: i))
+            .Where(x => x.Track.Type == type && _selected.Contains(x.Track.Index))
+            .ToList();
+        var ordered = _file.OrderLikeProfile(profile, rows.Select(x => x.Track).ToList());
+        for (var i = 0; i < rows.Count; i++)
+        {
+            tracks[rows[i].Row] = ordered[i];
+        }
+    }
+
+    /// <summary>
+    /// The pointer is on the tracks table: edits keep every row where it is on screen, so a flagged
+    /// track does not slide out from under the pointer. ReleaseOrder moves them.
+    /// </summary>
+    public void HoldOrder() => _holdingOrder = true;
+
+    /// <summary>The pointer left the table: tracks an edit placed elsewhere move there now.</summary>
+    public void ReleaseOrder()
+    {
+        _holdingOrder = false;
+        if (_orderFollowsProfile && _appliedProfile is { } profile)
+        {
+            foreach (var type in _orderOwed)
+            {
+                OrderLikeProfile(_tracks, profile, type);
+            }
+        }
+
+        _orderOwed.Clear();
+    }
+
+    /// <summary>An edit moved tracks of this type in the profile's order; the rows follow once the pointer leaves the table.</summary>
+    public bool OrderOwed(MediaTrackType type) =>
+        _orderFollowsProfile && _orderOwed.Contains(type)
+                             && !InPlanOrder().Where(t => t.Type == type).SequenceEqual(_tracks.Where(t => t.Type == type));
+
+    // The tracks in the order they go out: the table's, plus any move still owed while the pointer is on it.
+    private List<TrackSnapshot> InPlanOrder()
+    {
+        if (!_orderFollowsProfile || _orderOwed.Count == 0 || _appliedProfile is not { } profile)
+        {
+            return _tracks;
+        }
+
+        var tracks = _tracks.ToList();
+        foreach (var type in _orderOwed)
+        {
+            OrderLikeProfile(tracks, profile, type);
+        }
+
+        return tracks;
     }
 
     // The profile's track order (language priority, custom rules...) for the tracks it
@@ -667,19 +732,23 @@ public class CustomConversionEditor
         _tracks.RemoveAt(index);
         _tracks.Insert(newIndex, track);
 
-        // The order is the user's from here on, until a profile is applied again.
+        // The order is the user's from here on, until a profile is applied again: the one on
+        // screen, so a move an edit still owed is dropped.
         _orderFollowsProfile = false;
+        _orderOwed.Clear();
     }
 
     /// <summary>
     /// The plan for what is on screen. Video always survives; everything else in
-    /// display order, which is what the converter writes and what the planner
+    /// display order (with any move an edit still owes while the pointer is on the
+    /// table already made), which is what the converter writes and what the planner
     /// compares against the source to decide a remux is needed.
     /// </summary>
     public ConversionPlan Build()
     {
-        var video = _tracks.Where(t => t.Type == MediaTrackType.Video);
-        var kept = _tracks.Where(t => t.Type != MediaTrackType.Video && _selected.Contains(t.Index));
+        var tracks = InPlanOrder();
+        var video = tracks.Where(t => t.Type == MediaTrackType.Video);
+        var kept = tracks.Where(t => t.Type != MediaTrackType.Video && _selected.Contains(t.Index));
         var plan = _file.BuildTargetFromCustom(video.Concat(kept).ToList());
 
         var title = FileTitle.Trim();
