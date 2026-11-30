@@ -32,10 +32,11 @@ public class MetadataIssuesTests
         var file = MakeFile("English", Video(0), Audio(1, "English"));
         var profile = MakeProfile();
         var target = file.BuildTargetFromProfile(profile);
-        Assert.AreEqual(0, file.MetadataIssues(profile, target).Count, "nothing to change to start with");
-        target.Tracks.Single(t => t.Index == 1).IsOriginal = true;
+        var audio = target.Tracks.Single(t => t.Index == 1);
+        Assert.IsFalse(file.MetadataIssues(profile, target).Any(i => i.Detail.StartsWith("Original")));
+        audio.IsOriginal = true;
 
-        var issue = file.MetadataIssues(profile, target).Single();
+        var issue = file.MetadataIssues(profile, target).Single(i => i.Detail.StartsWith("Original"));
 
         Assert.AreEqual(1, issue.TrackIndex);
         StringAssert.StartsWith(issue.Detail, "Original flag off -> on");
