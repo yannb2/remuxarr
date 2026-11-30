@@ -27,17 +27,20 @@ public class MetadataIssuesTests
     }
 
     [TestMethod]
-    public void OriginalFlag_SaysTheFilmsLanguage()
+    public void AFlagChange_SaysOnOffAndWhy()
     {
         var file = MakeFile("English", Video(0), Audio(1, "English"));
-        var profile = MakeProfile(new TrackSettings { Enabled = true, AllowedLanguages = [IsoLanguage.Find("English")] });
+        var profile = MakeProfile();
+        var target = file.BuildTargetFromProfile(profile);
+        Assert.AreEqual(0, file.MetadataIssues(profile, target).Count, "nothing to change to start with");
+        target.Tracks.Single(t => t.Index == 1).IsOriginal = true;
 
-        var issues = file.MetadataIssues(profile).Where(i => i.Detail.StartsWith("Original flag")).ToList();
+        var issue = file.MetadataIssues(profile, target).Single();
 
-        Assert.AreEqual(1, issues.Count, string.Join(" | ", file.MetadataIssues(profile)));
-        Assert.AreEqual(1, issues[0].TrackIndex);
-        StringAssert.Contains(issues[0].Detail, "off -> on");
-        StringAssert.Contains(issues[0].Detail, "original language (English)");
+        Assert.AreEqual(1, issue.TrackIndex);
+        StringAssert.StartsWith(issue.Detail, "Original flag off -> on");
+        StringAssert.Contains(issue.Detail, "original language (English)");
+        Assert.IsTrue(file.CheckHasNonStandardMetadata(profile, target));
     }
 
     [TestMethod]
