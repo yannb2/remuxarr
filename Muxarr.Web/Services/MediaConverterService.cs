@@ -729,6 +729,26 @@ public class MediaConverterService(
             return;
         }
 
+        // The tags that describe the video (DV_PROFILE, HDR_FORMAT, VIDEO_CODEC) and the title's edition
+        // follow the file as it was just scanned, so a remux never leaves them stale. Tags or a title the
+        // custom conversion set by hand stay as typed. Kept in the plan, so the metadata check after an
+        // in-place edit sees them written.
+        var followed = FollowedTags.ApplyTo(conversion.ConversionPlan, conversion.BeforeSnapshot!, conversion.MediaFile.Path);
+        foreach (var update in followed.Updates)
+        {
+            conversion.Log($"Tag update: {update}.", logger);
+        }
+
+        if (followed.Title != null)
+        {
+            conversion.Log($"{followed.Title}.", logger);
+        }
+
+        foreach (var warning in followed.Warnings)
+        {
+            conversion.Log($"Warning: {warning} Radarr/Sonarr write the title again on the next Rename.", logger);
+        }
+
         // Plan once, reuse its cached outputs - running the planner twice
         // against shifting snapshots risks strategy/output disagreement.
         var result = ConversionPlanner.Plan(conversion.BeforeSnapshot!, conversion.ConversionPlan);

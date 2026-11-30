@@ -138,6 +138,17 @@ Below the tracks, always open:
   HDR_FORMAT, DV_PROFILE, EDITION, LABEL, ORIGINAL_LANGUAGE, ABSOLUTE_EPISODE, QUALITY, IMPORTED,
   RIPPED_WITH) are always listed, empty when the file doesn't have them; an empty one is not written.
   The file's other tags follow, and **Add tag** adds any other. MKV only.
+- **Tags that follow the file** (1.12.0): every conversion, profile run or custom, also brings
+  `DV_PROFILE` ("7 FEL", "7 MEL", "8", "5"), `HDR_FORMAT` ("DV HDR10", "HDR10+"...) and `VIDEO_CODEC`
+  in line with the video track it writes, spelled as tag_release.py and Ripparr write them, and puts the
+  `EDITION` tag's edition in a "Movie Name (YYYY) - Edition" title. A tag that already says the same
+  is left alone ("8.1" is profile 8, a scan without dovi_tool keeps "7 FEL", HDR10+ is not taken back
+  to HDR10, PQ counts as HDR10). Dolby Vision gone takes `DV_PROFILE` with it, SDR takes `HDR_FORMAT`.
+  A file with none of the usual tags gets nothing added. The box under the file title lists what will
+  change before anything is queued, each tag's row says it too, and the conversion log has a "Tag
+  update" line for each. A tag or title typed by hand keeps the typed value. The title is also
+  checked (empty, a release name, no year, no SxxEyy, an edition without an `EDITION` tag), as a
+  warning only: Radarr and Sonarr write it on the next Rename. IDs, `SOURCE` and `EDITION` never change.
 
 The file title is at the top. There is one queue button, **Add to Queue** at the top of the page. Once
 anything in the table is changed (a track ticked or unticked, moved, renamed, a language or a flag, the
