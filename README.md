@@ -105,6 +105,13 @@ subtitle name, the same as Ripparr's disc page:
 - Text starting with `=` is the whole name, as typed.
 - A commentary with nothing typed gets "Commentary", unless its template already says it
   (`{language} (Commentary) - {description} - {codec}`).
+- Text from a name that only repeats what the rest of the name says is left out, in `{description}`,
+  `{trackname}` and `{originalname}`. Release groups often name a commentary subtitle
+  "English (Commentary)"; under the template above it becomes "English (Commentary) - PGS", not
+  "English (Commentary) - English (Commentary) - PGS". The language's other names and codes (ENG,
+  Français) count as said, and so do words that mean the same flag (Commentary/Commentaire,
+  SDH/CC/HI, Forced/Foreign/Signs) and "Subtitles". "Commentary with the director" is kept. The
+  word lists live in `RedundantName.cs`; a setting to add your own is planned for v2.
 
 ### Tracks, chapters and tags on the file page
 

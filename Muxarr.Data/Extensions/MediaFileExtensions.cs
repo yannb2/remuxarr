@@ -1408,7 +1408,15 @@ public static class MediaFileExtensions
         var template = settings.ResolveTemplate(track);
         var found = FindDescription(track, [template, ..settings.NameTemplates], settings.CodecNames, null);
         // A name no template wrote only matters to a template that writes {description}.
-        return found.Matched || UsesDescription(template) ? found.Text : "";
+        if (!found.Matched && !UsesDescription(template))
+        {
+            return "";
+        }
+
+        // "English (Commentary)" under "{language} (Commentary) - {description} - {codec}" says
+        // nothing the name does not, so the box shows it empty, as the name leaves it out.
+        var rest = RenderTemplate(track, template, settings.CodecNames, null, "");
+        return RedundantName.AddsNothing(found.Text, rest, track.LanguageName) ? "" : found.Text;
     }
 
     /// <summary>
@@ -1519,6 +1527,34 @@ public static class MediaFileExtensions
     private static string RenderTemplate(IMediaTrack track, string template,
         IReadOnlyDictionary<string, string>? codecNames, string? dolbyVisionTemplate, string description)
     {
+        var trackName = track.Name ?? "";
+        var originalName = (track as TrackSnapshot)?.OriginalName ?? "";
+        if (!HasTextTokens(template))
+        {
+            return RenderTokens(track, template, codecNames, dolbyVisionTemplate, description, trackName, originalName);
+        }
+
+        // Text taken from a name ({description}, {trackname}, {originalname}) that only repeats what
+        // the rest of the name says is left out: release groups name a commentary subtitle
+        // "English (Commentary)", and "{language} (Commentary) - {description} - {codec}" would
+        // otherwise give "English (Commentary) - English (Commentary) - PGS".
+        var rest = RenderTokens(track, template, codecNames, dolbyVisionTemplate, "", "", "");
+        return RenderTokens(track, template, codecNames, dolbyVisionTemplate,
+            RedundantName.AddsNothing(description, rest, track.LanguageName) ? "" : description,
+            RedundantName.AddsNothing(trackName, rest, track.LanguageName) ? "" : trackName,
+            RedundantName.AddsNothing(originalName, rest, track.LanguageName) ? "" : originalName);
+    }
+
+    // The tokens filled with text from a track name rather than from what the track is.
+    private static bool HasTextTokens(string template) =>
+        UsesDescription(template)
+        || template.Contains("{trackname}", StringComparison.OrdinalIgnoreCase)
+        || template.Contains("{originalname}", StringComparison.OrdinalIgnoreCase);
+
+    private static string RenderTokens(IMediaTrack track, string template,
+        IReadOnlyDictionary<string, string>? codecNames, string? dolbyVisionTemplate, string description,
+        string trackName, string originalName)
+    {
         var iso = IsoLanguage.Find(track.LanguageName);
         var dvLayer = CodecNames.Rename(track.DvLayer, codecNames);
 
@@ -1541,12 +1577,12 @@ public static class MediaFileExtensions
                 StringComparison.OrdinalIgnoreCase)
             .Replace("{description}", description, StringComparison.OrdinalIgnoreCase)
             .Replace("{channels}", track.GetChannelLayout() ?? "", StringComparison.OrdinalIgnoreCase)
-            .Replace("{trackname}", track.Name ?? "", StringComparison.OrdinalIgnoreCase)
+            .Replace("{trackname}", trackName, StringComparison.OrdinalIgnoreCase)
             .Replace("{hi}", track.IsHearingImpaired ? "SDH" : "", StringComparison.OrdinalIgnoreCase)
             .Replace("{forced}", track.IsForced ? "Forced" : "", StringComparison.OrdinalIgnoreCase)
             .Replace("{commentary}", track.IsCommentary ? "Commentary" : "", StringComparison.OrdinalIgnoreCase)
             .Replace("{visualimpaired}", track.IsVisualImpaired ? "AD" : "", StringComparison.OrdinalIgnoreCase)
-            .Replace("{originalname}", (track as TrackSnapshot)?.OriginalName ?? "", StringComparison.OrdinalIgnoreCase)
+            .Replace("{originalname}", originalName, StringComparison.OrdinalIgnoreCase)
             .Replace("{original}", track.IsOriginal ? "Original" : "", StringComparison.OrdinalIgnoreCase)
             .Replace("{dub}", track.IsDub ? "Dub" : "", StringComparison.OrdinalIgnoreCase)
             .Replace("{flags}", track.GetFlagLabels(), StringComparison.OrdinalIgnoreCase);
