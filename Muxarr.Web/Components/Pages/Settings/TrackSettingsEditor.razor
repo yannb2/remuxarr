@@ -76,6 +76,19 @@
                         discs often leave the flag off), and an SDH flag ticked on the file page counts in the same
                         conversion. Reading a film's captions takes a few minutes.</small>
                 </div>
+                @if (Settings.AddSrtWithoutSdh)
+                {
+                    <div class="mb-3 ms-4 form-check form-switch">
+                        <InputCheckbox id="checkSdhWholeTrack" class="form-check-input"
+                                       @bind-Value="Settings.CheckSdhWholeTrack"/>
+                        <label class="form-check-label" for="checkSdhWholeTrack">Check the whole track for SDH, not a
+                            sample</label>
+                        <small class="form-text text-muted d-block">The SDH check on a PGS track with no SDH flag reads
+                            every caption with Tesseract (a few minutes per track) instead of 120 captions from slices
+                            of the film (seconds). Surer on a track with only a few sound labels, slower on every
+                            conversion that needs the check.</small>
+                    </div>
+                }
             }
 
             <div class="mb-3 form-check form-switch">

@@ -231,6 +231,12 @@ public class TrackSettings
     /// </summary>
     public bool AddSrtWithoutSdh { get; set; }
 
+    /// <summary>
+    /// With <see cref="AddSrtWithoutSdh"/>: the SDH check on unflagged PGS tracks reads every
+    /// caption of the track instead of a sample (minutes per track instead of seconds).
+    /// </summary>
+    public bool CheckSdhWholeTrack { get; set; }
+
     public bool StandardizeTrackNames { get; set; }
     public string TrackNameTemplate { get; set; } = string.Empty;
     public Dictionary<TrackFlag, string> TrackNameOverrides { get; set; } = new();

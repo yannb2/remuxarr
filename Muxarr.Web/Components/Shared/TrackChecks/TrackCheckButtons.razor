@@ -33,7 +33,7 @@
                     <i class="bi @(state.Busy ? "bi-hourglass-split" : "bi-search")"></i>
                 </button>
             </ToolTip>
-            <ToolTip Tip="Check the whole track: every caption, exact counts, empty or not, SDH and commentary on all of them (a few minutes for a remux)">
+            <ToolTip Tip="Check the whole track: every caption, exact counts, empty or not, SDH, commentary and region on all of them, then Read every caption lists them (a few minutes for a remux)">
                 <button type="button" class="btn btn-sm btn-outline-secondary" disabled="@state.Busy" @onclick="() => Session.CheckWhole(Track)">
                     <i class="bi bi-list-check"></i>
                 </button>

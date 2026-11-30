@@ -167,6 +167,7 @@ public sealed class TrackCheckSession : IDisposable
     {
         var state = StateOf(track.Index);
         state.Guess = null;
+        state.CloseAll();
         await Run(state, "Reading the whole track (a few minutes for a remux)...", async folder =>
         {
             var whole = await TrackSampler.WholeTrackAsync(File.Path, track.Index, track.Codec, folder, _cancel.Token);
@@ -196,7 +197,58 @@ public sealed class TrackCheckSession : IDisposable
                 }
             }, _cancel.Token);
             state.Guess = SubtitleClassifier.Guess(captions, false, track.LanguageCode);
+            state.AllCaptions = Marked(captions, track.LanguageCode);
+            state.AllPictures = whole.Pictures.Count > 0 ? whole.Pictures : null;
         });
+    }
+
+    /// <summary>Every caption read, numbered from 1, with what the checks see in each one.</summary>
+    public static List<ReadCaption> Marked(IReadOnlyList<OcrCaption> captions, string? languageCode) =>
+        captions.Select((c, i) => new ReadCaption(i + 1, c, CaptionMarks.Of(c.Text, languageCode))).ToList();
+
+    /// <summary>What "Read every caption" can filter on, in this order, with the page's words.</summary>
+    public static readonly IReadOnlyList<(string Kind, string Label)> MarkKinds =
+    [
+        ("sdh", "SDH"), ("commentary", "Commentary words"), ("CA", "Québec words"), ("FR", "France words"),
+        ("US", "US spelling"), ("GB", "British spelling"), ("forced", "Forced")
+    ];
+
+    /// <summary>The kinds the track has at least one caption of, with how many.</summary>
+    public static List<(string Kind, string Label, int Count)> KindCounts(IReadOnlyList<ReadCaption> captions) =>
+        MarkKinds.Select(k => (k.Kind, k.Label, Count: captions.Count(c => c.Has(k.Kind))))
+            .Where(k => k.Count > 0).ToList();
+
+    /// <summary>
+    /// The captions of one kind (empty kind: all), holding the search text; the search ignores case
+    /// and accents, so "quebec" finds "Québec".
+    /// </summary>
+    public static List<ReadCaption> Filter(IReadOnlyList<ReadCaption> captions, string? kind, string? search)
+    {
+        var text = search?.Trim();
+        var compare = System.Globalization.CultureInfo.InvariantCulture.CompareInfo;
+        const System.Globalization.CompareOptions options =
+            System.Globalization.CompareOptions.IgnoreCase | System.Globalization.CompareOptions.IgnoreNonSpace;
+        return captions
+            .Where(c => string.IsNullOrEmpty(kind) || c.Has(kind))
+            .Where(c => string.IsNullOrEmpty(text) || compare.IndexOf(c.Caption.Text, text, options) >= 0)
+            .ToList();
+    }
+
+    /// <summary>The picture of one caption of a picture track, as a data URL; read once, then kept.</summary>
+    public string? PictureOf(TrackCheckState state, ReadCaption caption)
+    {
+        var position = caption.Number - 1;
+        if (state.AllPictures is not { } pictures || position >= pictures.Count)
+        {
+            return null;
+        }
+
+        if (!state.PictureUrls.TryGetValue(position, out var url))
+        {
+            state.PictureUrls[position] = url = "data:image/png;base64," + Convert.ToBase64String(Png.Rgba(pictures[position].Render()));
+        }
+
+        return url;
     }
 
     /// <summary>Checks the tracks one after the other: a sample of each, or each whole track.</summary>
@@ -406,6 +458,13 @@ public sealed class TrackCheckSession : IDisposable
     public sealed record SideBySideView(List<string> Headers, List<(TimeSpan At, string?[] Cells)> Rows, int Total);
 }
 
+/// <summary>One caption of a whole-track read: its number in the track, the text (OCR for pictures) and its marks.</summary>
+public sealed record ReadCaption(int Number, OcrCaption Caption, IReadOnlyList<CaptionMark> Marks)
+{
+    /// <summary>"forced" is the caption's own flag (picture tracks); the other kinds come from its words.</summary>
+    public bool Has(string kind) => kind == "forced" ? Caption.Forced : Marks.Any(m => m.Kind == kind);
+}
+
 public sealed class TrackCheckState
 {
     public bool Busy { get; set; }
@@ -423,6 +482,25 @@ public sealed class TrackCheckState
 
     public int ForcedCaptions { get; set; }
 
+    /// <summary>Every caption the whole-track check read, for "Read every caption"; null after a sample.</summary>
+    public List<ReadCaption>? AllCaptions { get; set; }
+
+    /// <summary>The whole track's pictures, in caption order, for a picture track; shown one at a time on request.</summary>
+    public List<PgsCaption>? AllPictures { get; set; }
+
+    /// <summary>Pictures already turned into data URLs, by position.</summary>
+    public Dictionary<int, string> PictureUrls { get; } = new();
+
+    /// <summary>"Read every caption" is open.</summary>
+    public bool ShowAll { get; set; }
+
+    /// <summary>The kind "Read every caption" shows (empty: all), and the search text.</summary>
+    public string AllKind { get; set; } = "";
+    public string AllSearch { get; set; } = "";
+
+    /// <summary>Caption numbers whose picture is open under the text.</summary>
+    public HashSet<int> OpenPictures { get; } = [];
+
     /// <summary>The last check found no caption: in the whole track, or in every slice read.</summary>
     public bool Empty { get; set; }
     public List<(TimeSpan At, string Image)>? Pictures { get; set; }
@@ -433,7 +511,7 @@ public sealed class TrackCheckState
     public bool HasPreview => Pictures != null || Texts != null;
 
     /// <summary>Something to show under the track: progress, an error, the audio player, a check or a preview.</summary>
-    public bool HasResult => (Busy && Status != null) || Error != null || Audio != null || Guess != null || Empty || HasPreview;
+    public bool HasResult => (Busy && Status != null) || Error != null || Audio != null || Guess != null || Empty || HasPreview || ShowAll;
 
     public void ClosePreview()
     {
@@ -441,8 +519,21 @@ public sealed class TrackCheckState
         Texts = null;
     }
 
+    /// <summary>Forgets the whole track's captions (a new check is coming, or the results are closed).</summary>
+    public void CloseAll()
+    {
+        AllCaptions = null;
+        AllPictures = null;
+        PictureUrls.Clear();
+        OpenPictures.Clear();
+        ShowAll = false;
+        AllKind = "";
+        AllSearch = "";
+    }
+
     public void Close()
     {
+        CloseAll();
         Error = null;
         Audio = null;
         Guess = null;

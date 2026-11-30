@@ -192,6 +192,10 @@ Below the tracks, always open:
   the SDH check, the "Commentary or AD?" hint and the "few captions" hint. The word list is in
   **Settings > Processing > Special tracks**, one kind per line, label first; the defaults live in arrkit
   (SpecialTracks).
+- **Read every caption, whole-track SDH check in profiles** (1.14.0): after a whole-track check, **Read every
+  caption** lists the whole track with the SDH, commentary and region lines marked (see Track checks), as
+  Ripparr's whole-film subtitle preview does. The profile's "Add an SRT without SDH" gets **Check the whole
+  track for SDH, not a sample** (see SRT without SDH).
 - **Region check always says what it read** (1.13.1): when the words are unclear, the line under a French or
   English track still shows what was found ("Québec words: none. France words: mec. A space before ? and ! in
   143 of 150."). French tracks also go by their punctuation when the words say nothing: France puts a space
@@ -227,6 +231,12 @@ file), on each audio and subtitle row, next to the track's name and flags:
   same SDH and commentary check on all of them, with the exact count ("Whole track: 1,412 captions
   (3 forced)"). A PGS track needs Tesseract on every picture, so a long film takes a few minutes; the
   row shows how far the OCR has got.
+- **Read every caption** (1.14.0), under a whole-track check's result, lists every caption it read with
+  its time, as text (what Tesseract read, for PGS; the image button shows the caption's picture to compare).
+  Lines behind the guesses are marked: SDH text, commentary words, Québec or France words, US or British
+  spelling, forced. Buttons with counts show only one kind ("Québec words (3)"), and Find text searches
+  the lines, ignoring case and accents. The words come from arrkit (CaptionMarks), the same rules as the
+  check.
 
 What they find opens on a row under the track, each part with its own Close. When the check disagrees
 with the row's flags, **Use these flags** sets SDH and commentary on that row. A lossy stereo track after a
@@ -281,7 +291,9 @@ the profile keeps in a language is SDH and one of them is PGS, the conversion:
    flag ticked in the file page's Tracks table gives the SRT in that same conversion). A PGS track with no
    SDH flag in a language that has no plain text track is checked first, as Ripparr does: Tesseract reads
    120 captions from slices spread over the film, and a track with SDH text in a tenth of them is flagged
-   SDH in the output and treated as such (discs often leave the flag off, French "SME" tracks especially);
+   SDH in the output and treated as such (discs often leave the flag off, French "SME" tracks especially).
+   **Check the whole track for SDH, not a sample** (under the setting, 1.14.0) reads every caption of
+   that track instead: minutes per track instead of seconds, surer on a track with only a few sound labels;
 
 1. extracts that PGS track with mkvextract and reads every caption with Tesseract;
 2. takes the SDH text out ([door slams], JOHN:, ♪) and drops captions that were nothing else;

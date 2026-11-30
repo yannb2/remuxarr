@@ -109,27 +109,38 @@ public static class SdhFreeSrt
 
     /// <summary>
     /// Reads a sample of each track (Ripparr's SDH check: 120 captions from slices spread over
-    /// the film) and returns the indexes of the ones that are SDH.
+    /// the film), or every caption with <paramref name="whole"/> (the profile's "Check the whole
+    /// track"), and returns the indexes of the ones that are SDH. <paramref name="progress"/> gets
+    /// the share of the tracks done, 0 to 1, while a whole track is read.
     /// </summary>
     public static async Task<HashSet<int>> CheckSdhAsync(MediaFile file, IEnumerable<TrackSnapshot> tracks,
-        string workFolder, Action<string> log, CancellationToken token)
+        string workFolder, Action<string> log, CancellationToken token, bool whole = false, Action<double>? progress = null)
     {
         var sdh = new HashSet<int>();
-        foreach (var track in tracks)
+        var list = tracks.ToList();
+        for (var i = 0; i < list.Count; i++)
         {
+            var track = list[i];
             var folder = Path.Combine(workFolder, $"check{track.Index}");
             Directory.CreateDirectory(folder);
             var duration = track.DurationMs > 0 ? track.DurationMs : file.Snapshot.DurationMs;
-            var sample = await TrackSampler.SubtitlesAsync(file.Path, track.Index, track.Codec, duration, folder, token);
+            var read = whole ? "the whole track" : "a sample";
+            var sample = whole
+                ? await TrackSampler.WholeTrackAsync(file.Path, track.Index, track.Codec, folder, token)
+                : await TrackSampler.SubtitlesAsync(file.Path, track.Index, track.Codec, duration, folder, token);
             if (sample.Count == 0)
             {
-                log($"Track {track.Index} ({track.LanguageCode}) is not flagged SDH and no captions were found in a sample: left as it is.");
+                log($"Track {track.Index} ({track.LanguageCode}) is not flagged SDH and no captions were found in {read}: left as it is.");
                 continue;
             }
 
-            var captions = await TrackSampler.ReadAsync(sample, track.LanguageCode, "tesseract", folder, token);
+            var done = i;
+            var captions = whole
+                ? await TrackSampler.ReadAllAsync(sample, track.LanguageCode, "tesseract", folder,
+                    p => progress?.Invoke((done + p) / list.Count), token)
+                : await TrackSampler.ReadAsync(sample, track.LanguageCode, "tesseract", folder, token);
             var guess = SubtitleClassifier.Guess(captions, false);
-            log($"Track {track.Index} ({track.LanguageCode}) is not flagged SDH; checked a sample: {guess.Reason}. " +
+            log($"Track {track.Index} ({track.LanguageCode}) is not flagged SDH; checked {read}: {guess.Reason}. " +
                 (guess.Sdh ? "It is SDH." : "Not SDH."));
             if (guess.Sdh)
             {

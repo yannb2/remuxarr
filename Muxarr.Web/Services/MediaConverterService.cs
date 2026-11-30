@@ -659,12 +659,14 @@ public class MediaConverterService(
             var toCheck = SdhFreeSrt.TracksToCheck(conversion.MediaFile, conversion.ConversionPlan, conversion.MediaFile.Profile);
             if (toCheck.Count > 0)
             {
-                Step(conversion, "Checking subtitle tracks for SDH", 0);
+                var whole = conversion.MediaFile.Profile?.SubtitleSettings.CheckSdhWholeTrack == true;
+                Step(conversion, whole ? "Checking whole subtitle tracks for SDH" : "Checking subtitle tracks for SDH", 0);
                 var checkFolder = Path.Combine(Path.GetTempPath(), "muxarr-srt", conversion.Id + "-check");
                 try
                 {
                     var sdh = await SdhFreeSrt.CheckSdhAsync(conversion.MediaFile, toCheck, checkFolder,
-                        line => conversion.Log(line, logger), token);
+                        line => conversion.Log(line, logger), token, whole,
+                        p => StepPercent(conversion, (int)(p * 100)));
                     if (sdh.Count > 0)
                     {
                         conversion.ConversionPlan = SdhFreeSrt.WithSdhFlags(conversion.MediaFile, sdh)
