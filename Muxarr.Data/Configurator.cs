@@ -4,6 +4,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Muxarr.Core.Config;
+using Muxarr.Core.MkvToolNix;
 using Muxarr.Data.Extensions;
 
 namespace Muxarr.Data;
@@ -61,6 +62,9 @@ public static class Configurator
             logger?.LogWarning(
                 "Login removed because REMUXARR__AUTH__RESET is set. Remove the variable and set a new password under Settings > Security.");
         }
+
+        // The special-track words feed the naming and the checks, which have no database access.
+        SpecialTrackWords.Load(context.Configs.GetOrDefault<ProcessingConfig>().SpecialTrackWords);
 
         // Ensure WebhookConfig has a persisted API key.
         // The ApiKey default is empty to avoid Guid.NewGuid() generating a different key

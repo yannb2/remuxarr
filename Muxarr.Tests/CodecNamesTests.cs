@@ -368,7 +368,8 @@ public class CodecNamesTests
     [DataRow("Eng (Trivia)", "English - PGS (Trivia)")]
     [DataRow("English", "English - PGS")]
     [DataRow("English (Subtitles)", "English - PGS")]
-    [DataRow("Trivia", "English - PGS")]
+    [DataRow("Trivia", "English - PGS (Trivia)")] // a special-track word: kept even alone
+    [DataRow("Isolated Score", "English - PGS (Isolated Score)")]
     [DataRow("Some release (2019)", "English - PGS")]
     public void Template_ALanguageNoteIsKept(string name, string expected)
     {

@@ -391,8 +391,9 @@ public sealed class TrackCheckSession : IDisposable
     }
 
     /// <summary>The check reads the track differently from the flags the Tracks table has for it now.</summary>
+    /// A special track (trivia, sing-along) is neither, whatever its words look like.
     public static bool FlagsDiffer(IMediaTrack track, TrackGuess guess) =>
-        guess.Sdh != track.IsHearingImpaired || guess.Commentary != track.IsCommentary;
+        !track.IsSpecial() && (guess.Sdh != track.IsHearingImpaired || guess.Commentary != track.IsCommentary);
 
     public static string Clock(TimeSpan t) => $"{(int)t.TotalHours}:{t.Minutes:D2}:{t.Seconds:D2}";
 

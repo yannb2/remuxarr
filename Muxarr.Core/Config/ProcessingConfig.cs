@@ -1,4 +1,5 @@
 using System.Text;
+using Arrkit.Tracks;
 using Muxarr.Core.Utilities;
 
 namespace Muxarr.Core.Config;
@@ -49,6 +50,13 @@ public class ProcessingConfig
         var folder = CleanFolder.Trim();
         return folder.Length == 0 ? DefaultCleanFolder : folder.Length > 1 ? folder.TrimEnd('/') : folder;
     }
+
+    /// <summary>
+    /// Fork: the special-track words, one kind per line, the label first (see
+    /// <see cref="SpecialTracks"/>). A track whose name has one keeps the word through the
+    /// naming templates and is left out of the SDH, commentary and "few captions" checks.
+    /// </summary>
+    public string SpecialTrackWords { get; set; } = SpecialTracks.DefaultText;
 
     public bool PostProcessingEnabled { get; set; }
     public string PostProcessingCommand { get; set; } = string.Empty;
