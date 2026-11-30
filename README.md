@@ -112,6 +112,11 @@ subtitle name, the same as Ripparr's disc page:
   Français) count as said, and so do words that mean the same flag (Commentary/Commentaire,
   SDH/CC/HI, Forced/Foreign/Signs) and "Subtitles". "Commentary with the director" is kept. The
   word lists live in `RedundantName.cs`; a setting to add your own is planned for v2.
+- A number on such a flag stays, once: "English (Commentary #2)" under that template becomes
+  "English (Commentary #2) - PGS", so several commentaries stay apart.
+- A name no template wrote that is the language and a note in brackets, like "English (Trivia)",
+  keeps the note in brackets at the end under a template without `{description}`:
+  "English - PGS (Trivia)". Other names ("Surround 5.1") are still dropped.
 
 ### Tracks, chapters and tags on the file page
 

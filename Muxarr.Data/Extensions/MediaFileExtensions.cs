@@ -1408,15 +1408,22 @@ public static class MediaFileExtensions
         var template = settings.ResolveTemplate(track);
         var found = FindDescription(track, [template, ..settings.NameTemplates], settings.CodecNames, null);
         // A name no template wrote only matters to a template that writes {description}.
+        var rest = RenderTemplate(track, template, settings.CodecNames, null, "");
         if (!found.Matched && !UsesDescription(template))
         {
-            return "";
+            // The note an "English (Trivia)" name keeps in brackets.
+            return !UsesNameText(template)
+                   && RedundantName.LanguageNote(track.Name, track.LanguageName) is { } note
+                   && RedundantName.Check(note, rest, track.LanguageName) is { Redundant: false, Number: null }
+                ? note
+                : "";
         }
 
         // "English (Commentary)" under "{language} (Commentary) - {description} - {codec}" says
-        // nothing the name does not, so the box shows it empty, as the name leaves it out.
-        var rest = RenderTemplate(track, template, settings.CodecNames, null, "");
-        return RedundantName.AddsNothing(found.Text, rest, track.LanguageName) ? "" : found.Text;
+        // nothing the name does not, so the box shows it empty, as the name leaves it out; so does
+        // "English (Commentary #1)", whose number goes next to the template's Commentary.
+        var check = RedundantName.Check(found.Text, rest, track.LanguageName);
+        return check.Redundant || check.Number != null ? "" : found.Text;
     }
 
     /// <summary>
@@ -1520,6 +1527,19 @@ public static class MediaFileExtensions
         {
             result = result.Length == 0 ? found.Text : $"{result} ({found.Text})";
         }
+        // A name no template wrote that is the language and a note ("English (Trivia)") keeps the
+        // note the same way, unless the name says it already or the template carries the name.
+        else if (!UsesDescription(template) && !found.Matched && !UsesNameText(template) && result.Length > 0
+                 && RedundantName.LanguageNote(track.Name, track.LanguageName) is { } note)
+        {
+            var check = RedundantName.Check(note, result, track.LanguageName);
+            result = check switch
+            {
+                { Redundant: true } => result,
+                { Number: { } number, After: { } after } => RedundantName.WriteNumber(result, after, number),
+                _ => $"{result} ({note})",
+            };
+        }
 
         return string.IsNullOrWhiteSpace(result) ? null : result;
     }
@@ -1538,17 +1558,33 @@ public static class MediaFileExtensions
         // the rest of the name says is left out: release groups name a commentary subtitle
         // "English (Commentary)", and "{language} (Commentary) - {description} - {codec}" would
         // otherwise give "English (Commentary) - English (Commentary) - PGS".
+        // Text that only numbers a word the name says ("English (Commentary #1)") leaves out the
+        // repeat but keeps the number on that word: "English (Commentary #1) - PGS".
         var rest = RenderTokens(track, template, codecNames, dolbyVisionTemplate, "", "", "");
-        return RenderTokens(track, template, codecNames, dolbyVisionTemplate,
-            RedundantName.AddsNothing(description, rest, track.LanguageName) ? "" : description,
-            RedundantName.AddsNothing(trackName, rest, track.LanguageName) ? "" : trackName,
-            RedundantName.AddsNothing(originalName, rest, track.LanguageName) ? "" : originalName);
+        var numbers = new List<RedundantName.Leftover>();
+        string Keep(string text)
+        {
+            var check = RedundantName.Check(text, rest, track.LanguageName);
+            if (check.Number != null)
+            {
+                numbers.Add(check);
+            }
+
+            return check.Redundant || check.Number != null ? "" : text;
+        }
+
+        var result = RenderTokens(track, template, codecNames, dolbyVisionTemplate,
+            Keep(description), Keep(trackName), Keep(originalName));
+        // The first number wins: {trackname} and {originalname} usually carry the same one.
+        return numbers.Count > 0 ? RedundantName.WriteNumber(result, numbers[0].After!, numbers[0].Number!) : result;
     }
 
     // The tokens filled with text from a track name rather than from what the track is.
     private static bool HasTextTokens(string template) =>
-        UsesDescription(template)
-        || template.Contains("{trackname}", StringComparison.OrdinalIgnoreCase)
+        UsesDescription(template) || UsesNameText(template);
+
+    private static bool UsesNameText(string template) =>
+        template.Contains("{trackname}", StringComparison.OrdinalIgnoreCase)
         || template.Contains("{originalname}", StringComparison.OrdinalIgnoreCase);
 
     private static string RenderTokens(IMediaTrack track, string template,
