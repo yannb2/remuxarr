@@ -205,6 +205,55 @@ public class TrackNameBackupTests
         Assert.AreEqual("Stereo", matches[1].Name);
     }
 
+    // Aladdin: the remux wrote fr-CA and fr-FR for tracks that came in as "fre" named
+    // "French (Canadian)" and "French (Parisian)". The Czech and Danish originals ahead of
+    // them in the source must not lend their names.
+    [TestMethod]
+    public void MatchTracks_RegionalCodesKeepTheirLanguage()
+    {
+        var pgs = nameof(SubtitleCodec.Pgs);
+        var original = TrackNameBackups.Capture(
+        [
+            Sub(3, codec: pgs, trackName: "English"),
+            Sub(4, "Czech", pgs, trackName: "Czech"),
+            Sub(5, "Danish", pgs, trackName: "Danish"),
+            Sub(6, "French", pgs, trackName: "French (Parisian) (Commentary #1)", commentary: true),
+            Sub(7, "French", pgs, trackName: "French (Canadian)"),
+            Sub(8, "Danish", pgs, trackName: "Danish (Commentary #1)", commentary: true),
+            Sub(9, "French", pgs, trackName: "French (Canadian) (Commentary #1)", commentary: true)
+        ], Now);
+
+        var now = new List<TrackSnapshot>
+        {
+            Sub(2, codec: pgs),
+            Sub(3, "French (Canada)", pgs),
+            Sub(4, "French (Canada)", pgs, commentary: true),
+            Sub(5, "French (France)", pgs, commentary: true),
+            Sub(6, "German", pgs)
+        };
+
+        var matches = TrackNameBackups.MatchTracks(now, original.Tracks);
+
+        Assert.AreEqual("English", matches[2].Name);
+        Assert.AreEqual("French (Canadian)", matches[3].Name);
+        Assert.AreEqual("French (Canadian) (Commentary #1)", matches[4].Name);
+        Assert.AreEqual("French (Parisian) (Commentary #1)", matches[5].Name);
+        Assert.IsFalse(matches.ContainsKey(6), "no German original, and Czech or Danish is no guess");
+    }
+
+    [TestMethod]
+    public void MatchTracks_LanguageChangedByHand_OnlyWhenOneCandidateLeft()
+    {
+        var original = TrackNameBackups.Capture(
+            [Video(0, "Video"), Audio(1, "English", trackName: "Main"), Audio(2, "English", nameof(AudioCodec.Ac3), 2, trackName: "Mono")], Now);
+
+        var matches = TrackNameBackups.MatchTracks(
+            [Video(0), Audio(1, "English"), Audio(2, "French", nameof(AudioCodec.Ac3), 2)], original.Tracks);
+
+        Assert.AreEqual("Main", matches[1].Name);
+        Assert.AreEqual("Mono", matches[2].Name);
+    }
+
     [TestMethod]
     public void Template_OriginalNameToken()
     {
