@@ -744,6 +744,21 @@ public class CustomConversionEditor
     /// table already made), which is what the converter writes and what the planner
     /// compares against the source to decide a remux is needed.
     /// </summary>
+    /// <summary>
+    /// What the conversion also writes when it runs, worked out as the converter does from what Build gives:
+    /// DV_PROFILE, HDR_FORMAT and VIDEO_CODEC from the video track, the title's edition from EDITION (each
+    /// unless edited here), and what looks wrong in the title. Not part of the plan, so it does not count as an
+    /// edit; the converter works it out again from a fresh scan.
+    /// </summary>
+    public FollowedTags.Result FollowUpdates
+    {
+        get
+        {
+            var plan = Build();
+            return FollowedTags.Plan(_file.Snapshot, _file.Path, plan.GlobalTags, plan.Title);
+        }
+    }
+
     public ConversionPlan Build()
     {
         var tracks = InPlanOrder();

@@ -6,6 +6,7 @@
    filled from the profile, with their own buttons in Actions. Given Checks, each audio and subtitle row also
    gets its checks (listen, preview, SDH and commentary), with what they find on a row under the track. *@
 
+    @{ var follow = Editor.FollowUpdates; }
     <div class="mb-3">
         <label class="form-label small text-muted mb-1" for="customFileTitle">File title</label>
         <div class="d-flex gap-2">
@@ -23,7 +24,53 @@
         </div>
         <small class="form-text text-muted">The container title players show. Changing only this is an instant
             metadata edit on MKV.</small>
+        @foreach (var warning in follow.Warnings)
+        {
+            <small class="text-warning-emphasis d-block mt-1">
+                <i class="bi bi-exclamation-triangle me-1"></i>@warning Radarr/Sonarr write it again on the next Rename.
+            </small>
+        }
     </div>
+
+    @if (follow.HasUpdates)
+    {
+        @* The tags that follow the video and the title's edition: written by every run, profile or custom,
+           so they are listed before anything is queued. *@
+        <div class="alert alert-info py-2 small" data-testid="followed-tags">
+            <div class="fw-semibold mb-1">
+                <i class="bi bi-arrow-repeat me-1"></i>Also updated when this runs, to match the file:
+            </div>
+            <ul class="mb-0 ps-3">
+                @foreach (var update in follow.Updates)
+                {
+                    <li>
+                        <code>@update.Name</code>
+                        @if (update.Removes)
+                        {
+                            <text> removed (now "@update.Current"): @update.Reason</text>
+                        }
+                        else if (update.Current == null)
+                        {
+                            <text> added: <strong>@update.Value</strong>, @update.Reason</text>
+                        }
+                        else
+                        {
+                            <text> "@update.Current" <i class="bi bi-arrow-right"></i> <strong>@update.Value</strong>, @update.Reason</text>
+                        }
+                    </li>
+                }
+                @if (follow.Title is { } titleFix)
+                {
+                    <li>
+                        Title "@titleFix.Current" <i class="bi bi-arrow-right"></i> <strong>@titleFix.Value</strong>, @titleFix.Reason
+                    </li>
+                }
+            </ul>
+            <div class="text-body-secondary mt-1">
+                Typing your own value in the tag or the title keeps yours instead.
+            </div>
+        </div>
+    }
 
     @if (!Editor.HasAudio)
     {
@@ -388,10 +435,14 @@
 
     @if (Editor.CanEditTags || Open)
     {
-        <details class="mt-4" open="@(Open || Editor.TagsChanged)">
+        <details class="mt-4" open="@(Open || Editor.TagsChanged || follow.Updates.Count > 0)">
             <summary class="fw-semibold">
                 <i class="bi bi-tags text-primary me-1"></i>Global tags
                 <span class="badge text-bg-light border ms-1">@Editor.FileTagCount in the file</span>
+                @if (follow.Updates.Count > 0)
+                {
+                    <span class="badge text-bg-info ms-1">@follow.Updates.Count updated from the video</span>
+                }
             </summary>
             @if (!Editor.CanEditTags)
             {
@@ -460,6 +511,12 @@
                                        disabled="@tag.Removed"
                                        placeholder="@(tag.IsSlot ? $"not set: {tag.Hint}" : null)"
                                        @bind="tag.Value" @bind:event="oninput"/>
+                                @if (!tag.Removed && follow.For(tag.Name) is { } update)
+                                {
+                                    <small class="text-info-emphasis d-block mt-1">
+                                        <i class="bi bi-arrow-repeat me-1"></i>@(update.Removes ? "Removed when this runs" : "Set to " + update.Value + " when this runs"): @update.Reason
+                                    </small>
+                                }
                                 @if (ShowCurrent && tag.IsChanged && !tag.Removed)
                                 {
                                     <small class="text-muted d-block mt-1">
