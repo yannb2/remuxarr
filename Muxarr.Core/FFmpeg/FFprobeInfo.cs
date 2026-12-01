@@ -177,6 +177,10 @@ public class FFprobeFormat
     [JsonPropertyName("duration")]
     public string? Duration { get; set; }
 
+    /// <summary>The file's size in bytes, as text.</summary>
+    [JsonPropertyName("size")]
+    public string? Size { get; set; }
+
     // Container-level tags. The file title lives here as tags.title for both
     // Matroska (segment title) and MP4 (the title atom).
     [JsonPropertyName("tags")]

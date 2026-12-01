@@ -192,6 +192,11 @@ Below the tracks, always open:
   the SDH check, the "Commentary or AD?" hint and the "few captions" hint. The word list is in
   **Settings > Processing > Special tracks**, one kind per line, label first; the defaults live in arrkit
   (SpecialTracks).
+- **Track sizes** (1.17.0): the Tracks table shows each track's size and its share of the streams under
+  its format, read from the statistics tags mkvmerge and MakeMKV write (NUMBER_OF_BYTES), so nothing reads
+  the file. Under the table, the unticked tracks' total. When the tags no longer add up to the file's size
+  (a file rewritten by ffmpeg keeps the old tags), sizes show with "~" and a warning icon; the tooltip says
+  who wrote the tags and when. A file without the tags shows no size.
 - **Keep special tracks** (1.16.0): a switch in the profile's Audio and Subtitles sections keeps every
   special track (a name with a word from Settings > Processing > Special tracks: isolated score, music and
   effects, sing-along, trivia...) and every track in *No linguistic content* (zxx, how discs tag an

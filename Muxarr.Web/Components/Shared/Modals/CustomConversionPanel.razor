@@ -1,5 +1,6 @@
 @using Muxarr.Web.Components.Pages.Library
 @using Muxarr.Web.Components.Shared.TrackChecks
+@using Muxarr.Core.FFmpeg
 @implements IDisposable
 @* The custom conversion editor itself: file title, every track (keep, order, language, name, flags),
    chapters and global tags. The modal wraps it with Cancel / Add to Queue; the file pages show it inline,
@@ -177,6 +178,16 @@
                     {
                         <div class="small text-muted text-nowrap">@details</div>
                     }
+                    @if (Sizes.Bytes.TryGetValue(track.Index, out var size))
+                    {
+                        <div class="small text-muted text-nowrap" data-testid="track-size" title="@Sizes.Source">
+                            @(Sizes.AddsUp == false ? "~" : "")@size.DisplayFileSize()@(TotalBytes > 0 ? $" · {Share(size)}" : "")
+                            @if (Sizes.AddsUp == false)
+                            {
+                                <i class="bi bi-exclamation-circle ms-1 text-warning-emphasis"></i>
+                            }
+                        </div>
+                    }
                 </td>
                 <td data-label="Name">
                     <input type="text"
@@ -314,6 +325,15 @@
         }
         </tbody>
     </table>
+
+    @if (Sizes.Bytes.Count > 0 && Editor.Tracks.Where(t => !Editor.IsSelected(t) && t.Type != MediaTrackType.Video)
+             .Sum(t => Sizes.Bytes.GetValueOrDefault(t.Index)) is var dropped and > 0)
+    {
+        <div class="small text-muted mt-2" data-testid="dropped-size" title="@Sizes.Source">
+            <i class="bi bi-scissors me-1"></i>The unticked tracks are @(Sizes.AddsUp == false ? "about " : "")@dropped.DisplayFileSize()
+            (@Share(dropped) of the streams).
+        </div>
+    }
 
     @if (Checks != null)
     {
@@ -677,6 +697,22 @@
     protected override void OnInitialized()
     {
         _selectedProfileId = Profile?.Id ?? Profiles.FirstOrDefault()?.Id ?? 0;
+    }
+
+    // Track sizes from the statistics tags in the scan's ffprobe output; read again only for another probe.
+    private TrackSizes Sizes => ReferenceEquals(_sizesFor, File?.ProbeOutput) && _sizes != null
+        ? _sizes
+        : _sizes = TrackStatistics.Sizes(_sizesFor = File?.ProbeOutput);
+
+    private TrackSizes? _sizes;
+    private string? _sizesFor;
+
+    private long TotalBytes => Sizes.Bytes.Values.Sum();
+
+    private string Share(long bytes)
+    {
+        var percent = bytes * 100.0 / TotalBytes;
+        return percent < 1 ? "<1%" : $"{percent:0}%";
     }
 
     protected override void OnParametersSet()
