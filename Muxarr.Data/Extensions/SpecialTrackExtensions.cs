@@ -23,4 +23,15 @@ public static class SpecialTrackExtensions
     }
 
     public static bool IsSpecial(this IMediaTrack track) => track.SpecialLabel() != null;
+
+    /// <summary>
+    /// The track's language is "No linguistic content" (zxx): what a disc tags an isolated score or a
+    /// music and effects track with, even when its name says nothing.
+    /// </summary>
+    public static bool HasNoLanguage(this IMediaTrack track) =>
+        string.Equals(track.LanguageCode, "zxx", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(track.LanguageName, "No linguistic content", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>What the profile's "Keep special tracks" keeps: a special name, or no linguistic content.</summary>
+    public static bool IsKeptAsSpecial(this IMediaTrack track) => track.IsSpecial() || track.HasNoLanguage();
 }

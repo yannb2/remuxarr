@@ -88,6 +88,51 @@ public class SpecialTrackTests
         Assert.AreEqual("English - TrueHD 7.1", track.ApplyTrackNameTemplate("{language} - {codec} {channels}"));
     }
 
+    // Corpse Bride (2005): the isolated score is tagged "No linguistic content", a language no profile lists.
+    private static MediaFile CorpseBride(string scoreName = "Isolated Score - Dolby AC-3 5.1") => MakeFile("English",
+        Video(0),
+        Audio(1, "English", nameof(AudioCodec.TrueHd), 8),
+        Audio(2, "English", nameof(AudioCodec.Eac3), 6),
+        Audio(3, "No linguistic content", nameof(AudioCodec.Ac3), 6, trackName: scoreName),
+        Audio(4, "French", nameof(AudioCodec.Ac3), 6, trackName: "Isolated Score"),
+        Audio(5, "German", nameof(AudioCodec.Ac3), 6));
+
+    private static Profile EnglishOnly(bool keepSpecial, bool excludeAc3 = false) => MakeProfile(audio: new TrackSettings
+    {
+        Enabled = true,
+        KeepSpecialTracks = keepSpecial,
+        AllowedLanguages = [new LanguagePreference(IsoLanguage.Find("English"))],
+        ExcludeCodecs = excludeAc3,
+        ExcludedAudioCodecs = excludeAc3 ? [AudioCodec.Ac3] : []
+    });
+
+    [TestMethod]
+    public void KeepSpecialTracks_Off_ANoLanguageScoreIsDropped()
+    {
+        var kept = CorpseBride().BuildTargetFromProfile(EnglishOnly(false)).Tracks.Select(t => t.Index).ToList();
+
+        CollectionAssert.DoesNotContain(kept, 3);
+    }
+
+    [TestMethod]
+    public void KeepSpecialTracks_KeepsThemWhateverTheLanguageOrCodec()
+    {
+        var kept = CorpseBride().BuildTargetFromProfile(EnglishOnly(true, excludeAc3: true)).Tracks.Select(t => t.Index).ToList();
+
+        CollectionAssert.IsSubsetOf(new[] { 1, 2, 3, 4 }, kept, "the score in zxx, and a special name in a language the profile drops");
+        CollectionAssert.DoesNotContain(kept, 5, "an ordinary track in another language still goes");
+    }
+
+    [TestMethod]
+    public void KeepSpecialTracks_NoLinguisticContentWithoutAName()
+    {
+        var file = CorpseBride(scoreName: "");
+
+        var kept = file.BuildTargetFromProfile(EnglishOnly(true)).Tracks.Select(t => t.Index).ToList();
+
+        CollectionAssert.Contains(kept, 3, "zxx is how discs tag a score, name or not");
+    }
+
     [TestMethod]
     public void Profile_KeepsSpecialTracksOverTheLimit()
     {
