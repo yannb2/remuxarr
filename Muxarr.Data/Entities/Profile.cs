@@ -237,6 +237,13 @@ public class TrackSettings
     public bool AddSrtWithoutSdh { get; set; }
 
     /// <summary>
+    /// Keeps every special track (a name from Settings > Processing > Special tracks: isolated
+    /// score, music and effects, sing-along, trivia...) and every track in "No linguistic content"
+    /// (zxx), whatever the allowed languages, excluded codecs or "Remove commentary" say.
+    /// </summary>
+    public bool KeepSpecialTracks { get; set; }
+
+    /// <summary>
     /// With <see cref="AddSrtWithoutSdh"/>: the SDH check on unflagged PGS tracks reads every
     /// caption of the track instead of a sample (minutes per track instead of seconds).
     /// </summary>

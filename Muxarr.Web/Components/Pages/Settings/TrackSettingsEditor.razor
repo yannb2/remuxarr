@@ -62,6 +62,17 @@
                 </div>
             }
 
+            <div class="mb-3 form-check form-switch">
+                <InputCheckbox id="@($"keepSpecial{TrackTypeLabel}")" class="form-check-input"
+                               @bind-Value="Settings.KeepSpecialTracks"/>
+                <label class="form-check-label" for="@($"keepSpecial{TrackTypeLabel}")">Keep special tracks</label>
+                <small class="form-text text-muted d-block">Keeps every track whose name has a word from Settings &gt;
+                    Processing &gt; Special tracks (isolated score, music and effects, sing-along, trivia...) and every
+                    track in <em>No linguistic content</em> (zxx, how discs tag an isolated score), whatever the
+                    languages, excluded codecs and commentary removal above say. A special track is already kept past
+                    a language's track limit.</small>
+            </div>
+
             @if (TrackType == MediaTrackType.Subtitles)
             {
                 <div class="mb-3 form-check form-switch">

@@ -655,6 +655,13 @@ public static class MediaFileExtensions
             var inactive = InactiveFallbacks(kept, keptBy, s);
             kept.RemoveWhere(t => keptBy[t].All(inactive.Contains));
 
+            // "Keep special tracks": an isolated score or trivia track (often in "No linguistic
+            // content", a language no profile lists) stays whatever the filters above said.
+            if (s.KeepSpecialTracks)
+            {
+                kept.UnionWith(tracks.Where(t => t.IsKeptAsSpecial()));
+            }
+
             allowedTracks = tracks.Where(kept.Contains).ToList();
 
             // 4. If all tracks would be removed, keep at least one for audio (silence is never correct).

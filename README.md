@@ -192,6 +192,11 @@ Below the tracks, always open:
   the SDH check, the "Commentary or AD?" hint and the "few captions" hint. The word list is in
   **Settings > Processing > Special tracks**, one kind per line, label first; the defaults live in arrkit
   (SpecialTracks).
+- **Keep special tracks** (1.16.0): a switch in the profile's Audio and Subtitles sections keeps every
+  special track (a name with a word from Settings > Processing > Special tracks: isolated score, music and
+  effects, sing-along, trivia...) and every track in *No linguistic content* (zxx, how discs tag an
+  isolated score, even unnamed), whatever the allowed languages, excluded codecs and "Remove commentary"
+  say. Off by default; special tracks were already kept past a language's track limit.
 - **Readable order warning, track numbers, Special kind** (1.15.0): the audio or subtitle order warning
   names the tracks that move and where to, instead of a list of numbers; each row of the Tracks table
   shows its track number; special tracks (sing-along, trivia) are their own kind in *Order within a

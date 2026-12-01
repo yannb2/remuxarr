@@ -104,6 +104,15 @@ else
                 </ToolTip>
             }
 
+            @if (Settings.KeepSpecialTracks)
+            {
+                <ToolTip Tip="Keeps special tracks (isolated score, sing-along, trivia...) and No linguistic content tracks, whatever the filters say">
+                    <span class="badge text-bg-info me-1">
+                        <i class="bi bi-plus-lg me-1"></i>Special
+                    </span>
+                </ToolTip>
+            }
+
             @if (Settings.ExcludeCodecs && ExcludedCodecNames.Length > 0)
             {
                 <ToolTip Tip="@($"Excluding codecs: {ExcludedCodecNames}")">
