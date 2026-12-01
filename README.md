@@ -192,6 +192,10 @@ Below the tracks, always open:
   the SDH check, the "Commentary or AD?" hint and the "few captions" hint. The word list is in
   **Settings > Processing > Special tracks**, one kind per line, label first; the defaults live in arrkit
   (SpecialTracks).
+- **Readable order warning, track numbers, Special kind** (1.15.0): the audio or subtitle order warning
+  names the tracks that move and where to, instead of a list of numbers; each row of the Tracks table
+  shows its track number; special tracks (sing-along, trivia) are their own kind in *Order within a
+  language*, so they can go before SDH.
 - **Read every caption, whole-track SDH check in profiles** (1.14.0): after a whole-track check, **Read every
   caption** lists the whole track with the SDH, commentary and region lines marked (see Track checks), as
   Ripparr's whole-film subtitle preview does. The profile's "Add an SRT without SDH" gets **Check the whole
@@ -310,10 +314,14 @@ get it the next time they are queued.
 With the subtitle **Track order** set to *Alphabetical* or *Match language priority*, the profile's
 Subtitles section has **Order within a language**, as Ripparr has (off by default: the file's own order).
 Within each language the subtitle tracks then come by kind in the profile's order (Forced, Full, SDH,
-Commentary by default, moved with the arrows), then text or pictures first (**Text (SRT) before pictures
+Special, Commentary by default, moved with the arrows), then text or pictures first (**Text (SRT) before pictures
 (PGS)**, off by default), then as in the file. A track is Commentary if flagged so, else Forced, else SDH,
 else Full, so the SRT made without the SDH text is a Full track and goes before the SDH picture track it
-was read from. After turning it on, the next scan marks library files whose subtitles are out of that
+was read from. A sing-along, trivia or other special track (Settings > Processing > Special tracks) is
+Special (1.15.0; before, it sorted with the commentaries); an order saved before 1.15.0 gets Special right
+before Commentary. When a file is out of order, the line above the subtitles says which tracks move, by
+number and name ("#9 "English (SDH) - PGS" moves from 5th to 2nd"): the table already shows the new
+order, and each row shows its number in the file today (#9). After turning it on, the next scan marks library files whose subtitles are out of that
 order as needing work (*Needs Metadata Fix*), and converting them reorders the tracks (a remux).
 
 ### Copy subtitles

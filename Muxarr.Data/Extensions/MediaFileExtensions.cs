@@ -755,8 +755,8 @@ public static class MediaFileExtensions
             return 0;
         }
 
-        // A trivia or sing-along track goes where the commentary goes.
-        var kind = s.EffectiveKindOrder.IndexOf(track.IsSpecial() ? SubtitleKind.Commentary : track.GetSubtitleKind());
+        // A trivia or sing-along track has its own place in the list (Special).
+        var kind = s.EffectiveKindOrder.IndexOf(track.IsSpecial() ? SubtitleKind.Special : track.GetSubtitleKind());
         var pictureSide = track.IsTextSubtitle() == s.TextBeforePictures ? 0 : 1;
         return kind * 2 + pictureSide;
     }
@@ -1155,9 +1155,7 @@ public static class MediaFileExtensions
             if (IsReordered(tracks))
             {
                 var word = type == MediaTrackType.Audio ? "Audio" : "Subtitle";
-                var order = string.Join(", ", tracks.Select(t => t.Index));
-                issues.Add(new MetadataIssue(null, type, $"{word} order",
-                    $"not in the profile's order (its language priority, then its order rules): it would be {order}"));
+                issues.Add(new MetadataIssue(null, type, $"{word} order", OrderChange(tracks, originals)));
             }
         }
 
@@ -1201,6 +1199,71 @@ public static class MediaFileExtensions
     }
 
     private static string Quoted(string? code) => string.IsNullOrEmpty(code) ? "(none)" : $"\"{code}\"";
+
+    /// <summary>
+    /// What the profile's order moves, by name and track number: "#9 English (SDH) moves from 5th to
+    /// 2nd". The tracks that move are the fewest that put the rest in the file's order (the others keep
+    /// their order). The table already shows the new order.
+    /// </summary>
+    public static string OrderChange(IReadOnlyList<TrackPlan> target, IReadOnlyDictionary<int, TrackSnapshot> originals)
+    {
+        var now = target.Select(t => t.Index).Order().ToList();
+        var stay = LongestIncreasing(target.Select(t => t.Index).ToList());
+        var moves = target
+            .Select((t, i) => (Track: t, To: i + 1, From: now.IndexOf(t.Index) + 1))
+            .Where(x => !stay.Contains(x.Track.Index))
+            .Select(x =>
+            {
+                var name = x.Track.Name is { Length: > 0 } planned ? planned
+                    : originals.TryGetValue(x.Track.Index, out var original) && !string.IsNullOrEmpty(original.Name) ? original.Name
+                    : originals.TryGetValue(x.Track.Index, out var o) ? o.GetDisplayLanguage() : "";
+                return $"#{x.Track.Index} \"{name}\" moves from {Ordinal(x.From)} to {Ordinal(x.To)}";
+            });
+        return $"not in the profile's order (language priority, then the order rules): {string.Join("; ", moves)}. " +
+               "The table shows the new order; converting moves the tracks";
+    }
+
+    private static string Ordinal(int n) => n + (n % 100 is 11 or 12 or 13 ? "th" : (n % 10) switch
+    {
+        1 => "st",
+        2 => "nd",
+        3 => "rd",
+        _ => "th"
+    });
+
+    // The longest run of numbers already in rising order (not necessarily side by side).
+    private static HashSet<int> LongestIncreasing(List<int> values)
+    {
+        var length = new int[values.Count];
+        var previous = new int[values.Count];
+        var best = -1;
+        for (var i = 0; i < values.Count; i++)
+        {
+            length[i] = 1;
+            previous[i] = -1;
+            for (var j = 0; j < i; j++)
+            {
+                if (values[j] < values[i] && length[j] + 1 > length[i])
+                {
+                    length[i] = length[j] + 1;
+                    previous[i] = j;
+                }
+            }
+
+            if (best < 0 || length[i] > length[best])
+            {
+                best = i;
+            }
+        }
+
+        var result = new HashSet<int>();
+        for (var i = best; i >= 0; i = previous[i])
+        {
+            result.Add(values[i]);
+        }
+
+        return result;
+    }
 
     private static bool IsReordered(List<TrackPlan> tracks)
     {

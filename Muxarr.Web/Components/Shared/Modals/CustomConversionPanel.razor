@@ -94,7 +94,7 @@
         <thead>
         <tr>
             <th style="width: 52px;"></th>
-            <th style="width: 40px;"></th>
+            <th style="width: 64px;" title="The track's number in the file today, as messages name it (#9)">#</th>
             <th style="width: 200px;">Language</th>
             <th style="width: 1%;">Format</th>
             <th>Track Name</th>
@@ -159,6 +159,7 @@
                            checked="@isChecked"
                            disabled="@isVideo"
                            @onchange="() => ToggleTrack(track)"/>
+                    <span class="small text-muted ms-1" title="Track @track.Index in the file today">#@track.Index</span>
                 </td>
                 <td class="mux-cell-inline">
                     <select class="form-select form-select-sm"

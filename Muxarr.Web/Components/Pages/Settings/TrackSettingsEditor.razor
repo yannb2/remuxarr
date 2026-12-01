@@ -294,7 +294,8 @@
                 <label class="form-check-label" for="orderWithinLanguage">Order within a language</label>
                 <small class="form-text text-muted d-block">Within each language, the subtitle tracks come by kind in
                     this order, then as in the file, like Ripparr. An SRT made without the SDH text is a
-                    <em>Full</em> track, so it goes before the <em>SDH</em> one. Off: the file's own order.</small>
+                    <em>Full</em> track, so it goes before the <em>SDH</em> one. A sing-along, trivia or other track
+                    named with a word from Settings > Processing > Special tracks is <em>Special</em>. Off: the file's own order.</small>
             </div>
             @if (Settings.OrderWithinLanguage)
             {
@@ -322,7 +323,7 @@
                         a PGS and an SRT read from it: the SRT first. Off: the picture track first.</small>
                 </div>
                 <small class="form-text text-muted d-block mt-1">
-                    Example, @PreviewLanguage with forced, SDH-only full and commentary tracks in the file:
+                    Example, @PreviewLanguage with forced, SDH-only full, sing-along and commentary tracks in the file:
                     <span class="text-body">@string.Join(" · ", KindOrderExample())</span>
                 </small>
             }
@@ -508,19 +509,19 @@
     // commentary PGS, the SRT read from the SDH one, and a forced SRT.
     private IEnumerable<string> KindOrderExample()
     {
-        TrackSnapshot Track(int index, string codec, bool forced = false, bool sdh = false, bool commentary = false) => new()
+        TrackSnapshot Track(int index, string codec, bool forced = false, bool sdh = false, bool commentary = false, string? name = null) => new()
         {
             Index = index, Type = MediaTrackType.Subtitles, LanguageName = PreviewLanguage, Codec = codec,
-            IsForced = forced, IsHearingImpaired = sdh, IsCommentary = commentary
+            IsForced = forced, IsHearingImpaired = sdh, IsCommentary = commentary, Name = name
         };
 
         var tracks = new List<TrackSnapshot>
         {
             Track(0, "PGS", sdh: true), Track(1, "PGS", forced: true), Track(2, "PGS", commentary: true),
-            Track(3, "SRT"), Track(4, "SRT", forced: true)
+            Track(3, "SRT"), Track(4, "SRT", forced: true), Track(5, "PGS", name: "Sing-Along")
         };
         return tracks.OrderBy(t => MediaFileExtensions.WithinLanguageRank(t, Settings)).ThenBy(t => t.Index).Select(t =>
-            $"{t.GetSubtitleKind().DisplayName()} {t.Codec}" +
+            (t.IsSpecial() ? "Sing-Along" : t.GetSubtitleKind().DisplayName()) + $" {t.Codec}" +
             (t.Codec == "SRT" && t.GetSubtitleKind() == SubtitleKind.Full ? " (SDH removed)" : ""));
     }
     private string DefaultTemplate => IsAudio ? "{language} {channels} {dub}" : "{language} {dub}";

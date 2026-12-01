@@ -53,7 +53,8 @@ public enum TrackSortKey
 
 /// <summary>
 /// A subtitle track's kind for <see cref="TrackSettings.OrderWithinLanguage"/>, as in Ripparr:
-/// commentary wins over forced, forced over SDH; anything else is a full track.
+/// commentary wins over forced, forced over SDH; anything else is a full track. Special (a
+/// sing-along, trivia or other track only its name tells apart) is Remuxarr's own, for ordering.
 /// </summary>
 public enum SubtitleKind
 {
@@ -67,7 +68,11 @@ public enum SubtitleKind
     Sdh,
 
     [Display(Name = "Commentary")]
-    Commentary
+    Commentary,
+
+    /// <summary>Sing-along, trivia, isolated score...: the words in Settings > Processing > Special tracks.</summary>
+    [Display(Name = "Special (Sing-Along, Trivia...)")]
+    Special
 }
 
 /// <summary>The language a profile writes on video tracks.</summary>
@@ -296,12 +301,26 @@ public class TrackSettings
     public bool TextBeforePictures { get; set; }
 
     public static readonly IReadOnlyList<SubtitleKind> DefaultKindOrder =
-        [SubtitleKind.Forced, SubtitleKind.Full, SubtitleKind.Sdh, SubtitleKind.Commentary];
+        [SubtitleKind.Forced, SubtitleKind.Full, SubtitleKind.Sdh, SubtitleKind.Special, SubtitleKind.Commentary];
 
-    /// <summary>The profile's kinds, any missing one added in its default place at the end.</summary>
+    /// <summary>
+    /// The profile's kinds, any missing one added at the end. Special, new in 1.15.0, goes right
+    /// before Commentary in an order saved without it, where special tracks sorted until then.
+    /// </summary>
     [System.Text.Json.Serialization.JsonIgnore]
-    public List<SubtitleKind> EffectiveKindOrder =>
-        SubtitleKindOrder.Distinct().Concat(DefaultKindOrder.Except(SubtitleKindOrder)).ToList();
+    public List<SubtitleKind> EffectiveKindOrder
+    {
+        get
+        {
+            var kinds = SubtitleKindOrder.Distinct().ToList();
+            if (kinds.Count > 0 && !kinds.Contains(SubtitleKind.Special) && kinds.IndexOf(SubtitleKind.Commentary) is var at and >= 0)
+            {
+                kinds.Insert(at, SubtitleKind.Special);
+            }
+
+            return kinds.Concat(DefaultKindOrder.Except(kinds)).ToList();
+        }
+    }
 
     public bool ExcludeCodecs { get; set; }
     public List<SubtitleCodec> ExcludedCodecs { get; set; } = [];

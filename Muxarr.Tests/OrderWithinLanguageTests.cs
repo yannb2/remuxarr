@@ -84,7 +84,7 @@ public class OrderWithinLanguageTests
     {
         var settings = Settings(kinds: [SubtitleKind.Full, SubtitleKind.Sdh, SubtitleKind.Forced]);
 
-        CollectionAssert.AreEqual(new[] { SubtitleKind.Full, SubtitleKind.Sdh, SubtitleKind.Forced, SubtitleKind.Commentary },
+        CollectionAssert.AreEqual(new[] { SubtitleKind.Full, SubtitleKind.Sdh, SubtitleKind.Forced, SubtitleKind.Special, SubtitleKind.Commentary },
             settings.EffectiveKindOrder);
         Assert.AreEqual("En Full Srt, En Sdh Pgs, En Forced Pgs, En Commentary Pgs, Fr Full Pgs",
             Describe(Disc().GetAllowedTracks(settings, "English")));
