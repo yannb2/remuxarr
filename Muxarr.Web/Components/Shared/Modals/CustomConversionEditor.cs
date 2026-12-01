@@ -33,18 +33,17 @@ public class CustomConversionEditor
     private bool _orderFollowsProfile;
     private readonly HashSet<MediaTrackType> _defaultsSetByHand = [];
 
-    // While the pointer is on the table, an edit does not move rows: the track the user just
-    // flagged would slide away under the pointer and the next click would land on another track.
-    // The types whose order is owed wait here and move when the pointer leaves (ReleaseOrder);
-    // Build already queues them in the profile's order.
-    private bool _holdingOrder;
-    private readonly HashSet<MediaTrackType> _orderOwed = [];
+    // The table shows the tracks in the file's order, as an outside player (VLC, MKVToolNix) lists
+    // them, and says where each one goes (NewNumber); _tracks holds that new order.
+    private readonly List<TrackSnapshot> _fileOrder;
 
     public CustomConversionEditor(MediaFile file)
     {
         _file = file;
         _tracks = file.Snapshot.Tracks.Select(t => t.ToSnapshot()).ToList();
         _tracks.AttachOriginalNames(file.OriginalTrackNames, file.Snapshot.Tracks);
+        var typeRank = _tracks.OrderBy(t => t.Index).Select(t => t.Type).Distinct().ToList();
+        _fileOrder = _tracks.OrderBy(t => typeRank.IndexOf(t.Type)).ThenBy(t => t.Index).ToList();
         FileTitle = file.Snapshot.Title ?? "";
         Chapters = file.Snapshot.Chapters
             .Select(c => new ChapterEdit(c.StartMs, c.Title ?? "", c.Title ?? "")
@@ -517,7 +516,6 @@ public class CustomConversionEditor
 
         TakeProfileOrder(target);
         _orderFollowsProfile = true;
-        _orderOwed.Clear();
         _defaultsSetByHand.Clear();
         MarkUnedited();
     }
@@ -540,14 +538,7 @@ public class CustomConversionEditor
 
         if (_orderFollowsProfile)
         {
-            if (_holdingOrder)
-            {
-                _orderOwed.Add(type);
-            }
-            else
-            {
-                OrderLikeProfile(_tracks, profile, type);
-            }
+            OrderLikeProfile(_tracks, profile, type);
         }
 
         var kept = _tracks.Where(t => _selected.Contains(t.Index)).ToList();
@@ -576,47 +567,38 @@ public class CustomConversionEditor
     }
 
     /// <summary>
-    /// The pointer is on the tracks table: edits keep every row where it is on screen, so a flagged
-    /// track does not slide out from under the pointer. ReleaseOrder moves them.
+    /// The tracks in the file's order today, grouped by type the way the file lists them, so the rows
+    /// match what VLC or MKVToolNix shows for the file. The order they go out in is Tracks.
     /// </summary>
-    public void HoldOrder() => _holdingOrder = true;
+    public IReadOnlyList<TrackSnapshot> FileOrder => _fileOrder;
 
-    /// <summary>The pointer left the table: tracks an edit placed elsewhere move there now.</summary>
-    public void ReleaseOrder()
+    /// <summary>
+    /// The track's number in the remuxed file, counted like Index (video first, then the kept tracks in
+    /// the new order); null for a track that is dropped.
+    /// </summary>
+    public int? NewNumber(TrackSnapshot track)
     {
-        _holdingOrder = false;
-        if (_orderFollowsProfile && _appliedProfile is { } profile)
+        var number = 0;
+        foreach (var t in Outgoing())
         {
-            foreach (var type in _orderOwed)
+            if (ReferenceEquals(t, track))
             {
-                OrderLikeProfile(_tracks, profile, type);
+                return number;
             }
+
+            number++;
         }
 
-        _orderOwed.Clear();
+        return null;
     }
 
-    /// <summary>An edit moved tracks of this type in the profile's order; the rows follow once the pointer leaves the table.</summary>
-    public bool OrderOwed(MediaTrackType type) =>
-        _orderFollowsProfile && _orderOwed.Contains(type)
-                             && !InPlanOrder().Where(t => t.Type == type).SequenceEqual(_tracks.Where(t => t.Type == type));
+    /// <summary>A kept track that goes to another number than it has today.</summary>
+    public bool Renumbered(TrackSnapshot track) => NewNumber(track) is { } number && number != track.Index;
 
-    // The tracks in the order they go out: the table's, plus any move still owed while the pointer is on it.
-    private List<TrackSnapshot> InPlanOrder()
-    {
-        if (!_orderFollowsProfile || _orderOwed.Count == 0 || _appliedProfile is not { } profile)
-        {
-            return _tracks;
-        }
-
-        var tracks = _tracks.ToList();
-        foreach (var type in _orderOwed)
-        {
-            OrderLikeProfile(tracks, profile, type);
-        }
-
-        return tracks;
-    }
+    // The tracks the plan writes, in the order it writes them: video, then the kept tracks.
+    private IEnumerable<TrackSnapshot> Outgoing() =>
+        _tracks.Where(t => t.Type == MediaTrackType.Video)
+            .Concat(_tracks.Where(t => t.Type != MediaTrackType.Video && _selected.Contains(t.Index)));
 
     // The profile's track order (language priority, custom rules...) for the tracks it
     // keeps; within each type the ones it drops follow, in file order, so they stay
@@ -719,40 +701,43 @@ public class CustomConversionEditor
         });
     }
 
-    public bool CanMoveUp(TrackSnapshot track)
-    {
-        var index = _tracks.IndexOf(track);
-        return index > 0 && _tracks[index - 1].Type != MediaTrackType.Video;
-    }
+    // Moves change the new order only: the rows stay in the file's order. A track swaps places with
+    // the next kept track of its type, so a dropped track (no new number) never takes up a move.
+    public bool CanMoveUp(TrackSnapshot track) => Neighbour(track, -1) != null;
 
-    public bool CanMoveDown(TrackSnapshot track)
-    {
-        var index = _tracks.IndexOf(track);
-        return index >= 0 && index < _tracks.Count - 1;
-    }
+    public bool CanMoveDown(TrackSnapshot track) => Neighbour(track, 1) != null;
 
     public void Move(TrackSnapshot track, int direction)
     {
-        var index = _tracks.IndexOf(track);
-        var newIndex = index + direction;
-        if (index < 0 || newIndex < 0 || newIndex >= _tracks.Count)
+        if (Neighbour(track, direction) is not { } other)
         {
             return;
         }
 
-        _tracks.RemoveAt(index);
-        _tracks.Insert(newIndex, track);
+        var a = _tracks.IndexOf(track);
+        var b = _tracks.IndexOf(other);
+        _tracks[a] = other;
+        _tracks[b] = track;
 
-        // The order is the user's from here on, until a profile is applied again: the one on
-        // screen, so a move an edit still owed is dropped.
+        // The order is the user's from here on, until a profile is applied again.
         _orderFollowsProfile = false;
-        _orderOwed.Clear();
+    }
+
+    private TrackSnapshot? Neighbour(TrackSnapshot track, int direction)
+    {
+        if (track.Type == MediaTrackType.Video || !_selected.Contains(track.Index))
+        {
+            return null;
+        }
+
+        var kept = _tracks.Where(t => t.Type == track.Type && _selected.Contains(t.Index)).ToList();
+        var index = kept.IndexOf(track) + direction;
+        return index >= 0 && index < kept.Count ? kept[index] : null;
     }
 
     /// <summary>
-    /// The plan for what is on screen. Video always survives; everything else in
-    /// display order (with any move an edit still owes while the pointer is on the
-    /// table already made), which is what the converter writes and what the planner
+    /// The plan for what is on screen. Video always survives; the kept tracks follow
+    /// in the new order (the New # column), which is what the converter writes and what the planner
     /// compares against the source to decide a remux is needed.
     /// </summary>
     /// <summary>
@@ -772,10 +757,7 @@ public class CustomConversionEditor
 
     public ConversionPlan Build()
     {
-        var tracks = InPlanOrder();
-        var video = tracks.Where(t => t.Type == MediaTrackType.Video);
-        var kept = tracks.Where(t => t.Type != MediaTrackType.Video && _selected.Contains(t.Index));
-        var plan = _file.BuildTargetFromCustom(video.Concat(kept).ToList());
+        var plan = _file.BuildTargetFromCustom(Outgoing().ToList());
 
         var title = FileTitle.Trim();
         if (title != CurrentFileTitle)
