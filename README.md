@@ -192,6 +192,9 @@ Below the tracks, always open:
   the SDH check, the "Commentary or AD?" hint and the "few captions" hint. The word list is in
   **Settings > Processing > Special tracks**, one kind per line, label first; the defaults live in arrkit
   (SpecialTracks).
+- **Remux a file reaches the library** (1.19.1): the page lists the library's top folders (/movies, /tv,
+  from the profiles' folders) next to the folders outside the library, so a plain folder such as
+  /movies/TO-CHECK can be picked. The result still goes to the clean folder.
 - **Tracks stay in the file's order** (1.19.0): the Tracks table on the file page lists the tracks as the
   file has them today (as VLC or MKVToolNix shows them), so a track is easy to check in an outside player.
   A New # column gives each kept track's number after the remux (an arrow when it changes, "-" when

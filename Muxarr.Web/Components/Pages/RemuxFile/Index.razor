@@ -7,7 +7,7 @@
 @using Muxarr.Web.Components.Shared.TrackChecks
 @implements IDisposable
 
-@* Fork: remux any file from outside the library (/downloads, /mnt/pc) with a profile or a custom
+@* Fork: remux any file (library folders, /downloads, /mnt/pc) with a profile or a custom
    track pick. The source is only read; the result goes to the clean folder (/downloads/import/clean). *@
 
 <PageTitle>@TitleHelper.GetTitle("Remux a file")</PageTitle>
@@ -18,7 +18,8 @@
     </div>
 
     <p class="text-body-secondary small">
-        Pick any video file outside the library, in <code>@string.Join(", ", _configuredRoots)</code>, and remux it
+        Pick any video file in <code>@string.Join(", ", _configuredRoots)</code> (the library's folders and the
+        folders outside it set in <a href="settings/processing">Settings &gt; Processing</a>), and remux it
         with a profile or with the tracks you pick. The file itself is only read: the result is written to
         <code>@_cleanFolder</code> under the same name, after the usual checks (no lost tracks, HDR or length).
         Nothing is renamed, and Radarr or Sonarr are not told; import the clean file from there.
@@ -302,7 +303,8 @@
     {
         await using var context = await ContextFactory.CreateDbContextAsync();
         _config = context.Configs.GetOrDefault<ProcessingConfig>();
-        _configuredRoots = _config.GetDonorFolders();
+        var libraryFolders = await context.Profiles.AsNoTracking().Select(p => p.Directories).ToListAsync();
+        _configuredRoots = _config.GetRemuxFileFolders(libraryFolders.SelectMany(d => d));
         _roots = _configuredRoots.Where(Directory.Exists).ToList();
         _missingRoots = _configuredRoots.Where(r => !Directory.Exists(r)).ToList();
         _cleanFolder = _config.GetCleanFolder();

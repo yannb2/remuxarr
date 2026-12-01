@@ -38,6 +38,24 @@ public class ProcessingConfig
     }
 
     /// <summary>
+    /// Fork: the folders the Remux a file page browses: the top folder of each library folder the profiles
+    /// watch (/movies for /movies/live-action, so a plain folder such as /movies/TO-CHECK is reachable),
+    /// then the folders outside the library. A folder inside another one listed is left out.
+    /// </summary>
+    public List<string> GetRemuxFileFolders(IEnumerable<string> libraryFolders)
+    {
+        var library = libraryFolders
+            .Select(f => f.Trim())
+            .Where(f => f.StartsWith('/') && f.Length > 1)
+            .Select(f => "/" + f.Split('/', StringSplitOptions.RemoveEmptyEntries)[0]);
+        var all = library.Concat(GetDonorFolders()).Distinct(StringComparer.Ordinal).ToList();
+        return all.Where(f => !all.Any(other => other != f && IsInside(f, other))).ToList();
+    }
+
+    private static bool IsInside(string path, string folder) =>
+        folder == "/" ? path != "/" : path.StartsWith(folder.TrimEnd('/') + "/", StringComparison.Ordinal);
+
+    /// <summary>
     /// Fork: where the Remux a file page writes its results. The only folder outside the
     /// library Remuxarr writes to, so it has to be mounted read-write.
     /// </summary>
