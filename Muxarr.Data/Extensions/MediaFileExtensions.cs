@@ -911,10 +911,11 @@ public static class MediaFileExtensions
 
             // Vouch against what survived the filters above, or a commentary
             // track just removed can stand in for the alternative we need.
+            // A commentary that is also SDH is a commentary: "Remove commentary" decides on it.
             var remaining = filteredTracks.ToList();
             if (remaining.Any(t => !IsImpaired(t) && !(isSubtitles && t.IsForced)))
             {
-                filteredTracks = remaining.Where(t => !IsImpaired(t));
+                filteredTracks = remaining.Where(t => !IsImpaired(t) || t.IsCommentary);
             }
         }
 
