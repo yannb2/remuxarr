@@ -192,6 +192,10 @@ Below the tracks, always open:
   the SDH check, the "Commentary or AD?" hint and the "few captions" hint. The word list is in
   **Settings > Processing > Special tracks**, one kind per line, label first; the defaults live in arrkit
   (SpecialTracks).
+- **Tracks stay in the file's order** (1.19.0): the Tracks table on the file page lists the tracks as the
+  file has them today (as VLC or MKVToolNix shows them), so a track is easy to check in an outside player.
+  A New # column gives each kept track's number after the remux (an arrow when it changes, "-" when
+  dropped); flags, languages and the arrows change New #, never the rows.
 - **SDH commentaries** (1.18.0): a subtitle track flagged both SDH and Commentary (a transcript of the
   commentary with sound labels) is a commentary first. It takes the Commentary name override with "(SDH)"
   after the language, "English (SDH) (Commentary) - PGS" ("English (SDH) (Commentary #1) - PGS" when
