@@ -256,7 +256,11 @@ public class TrackSettings
     /// <summary>The default template and every flag override: the templates that can have named a track.</summary>
     [System.Text.Json.Serialization.JsonIgnore]
     public IEnumerable<string> NameTemplates =>
-        new[] { TrackNameTemplate }.Concat(TrackNameOverrides.Values).Where(t => !string.IsNullOrWhiteSpace(t));
+        new[] { TrackNameTemplate }.Concat(TrackNameOverrides.Values)
+            .Concat(TrackNameOverrides.TryGetValue(TrackFlag.Commentary, out var commentary) && !string.IsNullOrWhiteSpace(commentary)
+                ? [WithSdh(commentary)]
+                : [])
+            .Where(t => !string.IsNullOrWhiteSpace(t));
 
     /// <summary>
     /// Words the {codec} placeholder writes, keyed by the detected codec label
@@ -337,9 +341,29 @@ public class TrackSettings
     /// Finds the first flag-specific override that applies to the track.
     /// Flags are checked in enum order (SDH > Forced > Commentary > AD).
     /// Empty-string entries count as "no override" (user cleared the box).
+    /// A commentary that is also SDH (a transcript of the commentary with sound labels) is a
+    /// commentary first: it takes the Commentary override, with "(SDH)" added (<see cref="WithSdh"/>).
     /// </summary>
     public bool TryGetMatchingOverride(IMediaTrack track, out string template)
     {
+        if (track is { IsCommentary: true, IsHearingImpaired: true }
+            && TrackNameOverrides.TryGetValue(TrackFlag.Commentary, out var commentary)
+            && !string.IsNullOrEmpty(commentary))
+        {
+            template = WithSdh(commentary);
+            return true;
+        }
+
+        // No Commentary override: the SDH one, with "(Commentary)" after its "(SDH)".
+        if (track is { IsCommentary: true, IsHearingImpaired: true }
+            && TrackNameOverrides.TryGetValue(TrackFlag.HearingImpaired, out var sdh)
+            && !string.IsNullOrEmpty(sdh))
+        {
+            var bracket = sdh.IndexOf("(SDH)", StringComparison.OrdinalIgnoreCase);
+            template = bracket >= 0 ? sdh.Insert(bracket + "(SDH)".Length, " (Commentary)") : sdh + " (Commentary)";
+            return true;
+        }
+
         foreach (var flag in TrackFlagExtensions.All)
         {
             if (flag.Matches(track)
@@ -353,6 +377,20 @@ public class TrackSettings
 
         template = string.Empty;
         return false;
+    }
+
+    /// <summary>
+    /// The Commentary override for a commentary that is also SDH: "(SDH)" right after {language},
+    /// the way the SDH override writes it, so "{language} (Commentary) - {codec}" gives
+    /// "English (SDH) (Commentary) - PGS" ("English (SDH) (Commentary #1) - PGS" once numbered).
+    /// A template without {language} gets "(SDH)" at the end.
+    /// </summary>
+    public static string WithSdh(string commentaryTemplate)
+    {
+        var at = commentaryTemplate.IndexOf("{language}", StringComparison.OrdinalIgnoreCase);
+        return at >= 0
+            ? commentaryTemplate.Insert(at + "{language}".Length, " (SDH)")
+            : commentaryTemplate + " (SDH)";
     }
 
     /// <summary>

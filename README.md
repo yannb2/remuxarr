@@ -192,6 +192,11 @@ Below the tracks, always open:
   the SDH check, the "Commentary or AD?" hint and the "few captions" hint. The word list is in
   **Settings > Processing > Special tracks**, one kind per line, label first; the defaults live in arrkit
   (SpecialTracks).
+- **SDH commentaries** (1.18.0): a subtitle track flagged both SDH and Commentary (a transcript of the
+  commentary with sound labels) is a commentary first. It takes the Commentary name override with "(SDH)"
+  after the language, "English (SDH) (Commentary) - PGS" ("English (SDH) (Commentary #1) - PGS" when
+  numbered); without a Commentary override, the SDH one with "(Commentary)" after its "(SDH)". It used to
+  take the SDH override and lose "Commentary". "Remove SDH" leaves it alone; "Remove commentary" decides.
 - **Track sizes** (1.17.0): the Tracks table shows each track's size and its share of the streams under
   its format, read from the statistics tags mkvmerge and MakeMKV write (NUMBER_OF_BYTES), so nothing reads
   the file. Under the table, the unticked tracks' total. When the tags no longer add up to the file's size
